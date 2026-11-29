@@ -118,6 +118,18 @@ interface LookupOptions {
   foil?: boolean;
   /** Printings to skip (only used for source "cheapestEnglish"). */
   exclude?: Exclusion;
+  /** The product id only identifies the card, not a chosen printing (a want with Expansion "Any"):
+   * used to find the card, but no filtered-set warning (only used for source "cheapestEnglish"). */
+  anyPrinting?: boolean;
+}
+
+/** One want on a wants list (/Magic/Wants/<list id>). */
+interface Want extends CartArticle {
+  /** The want names a specific expansion (link to /Products/Singles/…), not "Any". */
+  specific: boolean;
+  /** The "Buy Price" (max price) cell, also where the trend goes. */
+  priceCell: Element | null;
+  nameCell: Element;
 }
 
 /** One printing as cached from Scryfall's /cards/cardmarket/{id}. */
@@ -219,7 +231,7 @@ interface CMCNamespace {
   priceKey(article: Pick<CartArticle, "productId" | "foil"> & { name?: string }, source: TrendSource): string;
   evaluate(shipment: Pick<Shipment, "total" | "articles">, prices: Map<string, Pick<TrendInfo, "trend">>, source?: TrendSource): ShipmentResult;
   lookupArticles(articles: CartArticle[], source: TrendSource, shouldStop: () => boolean, exclude?: Exclusion): Promise<Map<string, TrendInfo> | null>;
-  annotateArticle(a: CartArticle, p: TrendInfo | undefined, source: TrendSource, cell: Element, priceCell?: Element | null): void;
+  annotateArticle(a: CartArticle, p: TrendInfo | undefined, source: TrendSource, cell: Element, priceCell?: Element | null, opts?: { green?: boolean }): void;
   filteredSetNote(set: string): HTMLElement;
   countFiltered(articles: CartArticle[], prices: Map<string, TrendInfo>, source: TrendSource): number;
   filteredLine(n: number | undefined): HTMLElement | null;
@@ -236,6 +248,10 @@ interface CMCNamespace {
   // wizard.js (shopping wizard results)
   runWizard(): Promise<void>;
   parseWizard(doc: Document): WizardResult;
+  // wants.js (a wants list)
+  runWants(): Promise<void>;
+  parseWants(doc: Document): Want[];
+  isWantsListPage(path: string): boolean;
   // offers.js (seller pages)
   runOffers(): Promise<void>;
   parseOffers(doc: Document): Offer[];

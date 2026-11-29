@@ -18,6 +18,8 @@ Firefox extension that compares Magic: The Gathering prices on cardmarket.com wi
 
 **Shopping wizard results** (`/Magic/Wants/ShoppingWizard/Results/…`): the cart's rule per seller block (Cardmarket's block Total incl. shipping **<** Σ quantity × trend; missing trend → incomplete) **and overall** (Results Summary grand Total vs Σ of all cards). Shown as two extra rows in Cardmarket's own `<dl>` lists (Σ trend + verdict), a coloured edge on each block, the cart's per-card notes, and the overview box (overall line, counts, seller list, switches). The card checkboxes are **ignored** (owner's decision: whole result, like Cardmarket's Total). Price column is read as per copy unless "Articles Value" says it's per line (only quantity 1 seen so far). Cardmarket stacks the blocks with **Masonry** (absolute positions measured once at load), so after adding or removing rows `relayout()` calls the page's `Masonry.data(grid).layout()` via `wrappedJSObject` (Firefox); if that fails, `cmc-unmasonry` turns the absolute positioning off. Without this the blocks overlap.
 
+**Wants lists** (`/Magic/Wants/<list id>` only: `isWantsListPage` in `wants.js`; not the lists overview, a want's edit page or the wizard): per want, the trend in Cardmarket's Buy Price cell (`td.buyPrice`) via `annotateArticle` with `green: false` (cart layout A, the "price" is the max price: `▲`/`▼`/`=` + `Trend …`; only `Trend …` without a max price; never green: a low max price is no bargain), `(Trend from: …)` and the filtered-set warning under the name. A want links to `/Products/Singles/<set>/…` when an expansion is chosen (`specific`), to `/Cards/…` for "Any"; the thumbnail always has a product ID (for "Any" just some printing). `"cheapestEnglish"`: every want, "Any" included (its product ID only finds the card: `anyPrinting`, so **no** filtered-set warning). `"printing"` (owner's decision): only for `specific` wants, foil trend for Foil: Yes (first `td.ternary-header`, `[name=yes]`); "Any" → `no trend` / `No trend: no printing chosen (Expansion: Any)`, **no API call**. **Every want is looked up** (no price or language skipping, owner's choice). Overview box: controls + diagnostics only (`Priced N of M wants`, `⚠️ N from filtered sets`, couldn't-be-priced list), **no totals** (owner's choice); minimized `Wants · N priced`. Same shared `trendSource` setting. Desktop table only (the mobile accordion copy is skipped).
+
 **Seller offer pages** (`/Magic/Users/<seller>/Offers/Singles`), per offer, by the **offer price**:
 | Offer price | Deal when at least this % under trend (default brackets) |
 |---|---|
@@ -49,6 +51,7 @@ extension/            ← exactly what Firefox loads (no build step)
   src/verdict.js      "worth it" shared by cart and wizard: evaluate, lookups, card notes, overview box
   src/content.js      cart page: verdict panels
   src/wizard.js       shopping wizard results: parse blocks + summary, add verdict rows
+  src/wants.js        a wants list: parse wants, trend under the max price
   src/offers.js       seller pages: parse rows, judge, render, re-run on DOM changes
   src/background.js   opens the settings page
   src/styles.css      all injected styles (classes prefixed `cmc-`)
@@ -65,7 +68,7 @@ updates.json          self-hosted update manifest (written by the release workfl
 .claude/skills/release/  how to set up CI/signing and ship a version
 ```
 
-Scripts are **classic scripts, not modules**: they share code through the global `CMC` object (`root.CMC = Object.assign(root.CMC || {}, {...})`). Load order in `manifest.json` matters (parse → prices → settings → onoff → (verdict →) page script; verdict.js on the cart and wizard pages). `test/helpers.js` has `CART_SCRIPTS`/`OFFER_SCRIPTS`/`WIZARD_SCRIPTS`, which **must mirror the manifest** (a test checks this).
+Scripts are **classic scripts, not modules**: they share code through the global `CMC` object (`root.CMC = Object.assign(root.CMC || {}, {...})`). Load order in `manifest.json` matters (parse → prices → settings → onoff → (verdict →) page script; verdict.js on the cart, wizard and wants pages). `test/helpers.js` has `CART_SCRIPTS`/`OFFER_SCRIPTS`/`WIZARD_SCRIPTS`/`WANTS_SCRIPTS`, which **must mirror the manifest** (a test checks this).
 
 ## Commands
 
@@ -99,7 +102,7 @@ npm run build        # unsigned zip in dist/
 
 ## Cardmarket pages (the fragile part)
 
-- Claude **cannot open Cardmarket** (it needs the owner's login) and can't see the real HTML. Cart selectors are in `parseCart` (`parse.js`); wizard selectors in `parseWizard` (`wizard.js`: `.detailed-result-card` blocks, `#ShoppingWizardResult dl`, desktop `td.card-name` rows; totals are the largest amount in a `<dl>`, so they don't depend on the site language); seller-page selectors in `parseOffers`, `priceOfRow` and `detectLanguage` (`offers.js`). The offer parser anchors on `a[href*='/Products/Singles/']` and walks up to the row (`.article-row` div, or a `<tr>` as a fallback). Seller pages have only one layout (owner confirmed); `offers-table.html` is a hand-made `<table>` variant kept as a robustness test.
+- Claude **cannot open Cardmarket** (it needs the owner's login) and can't see the real HTML. Cart selectors are in `parseCart` (`parse.js`); wants selectors in `parseWants` (`wants.js`: `table tbody tr` with `td.name`, `td.amount`, `td.buyPrice`, `td.ternary-header`); wizard selectors in `parseWizard` (`wizard.js`: `.detailed-result-card` blocks, `#ShoppingWizardResult dl`, desktop `td.card-name` rows; totals are the largest amount in a `<dl>`, so they don't depend on the site language); seller-page selectors in `parseOffers`, `priceOfRow` and `detectLanguage` (`offers.js`). The offer parser anchors on `a[href*='/Products/Singles/']` and walks up to the row (`.article-row` div, or a `<tr>` as a fallback). Seller pages have only one layout (owner confirmed); `offers-table.html` is a hand-made `<table>` variant kept as a robustness test.
 - **Fixtures**: `test/fixtures/real-*.html` are real saved pages (cart; seller page), anonymised; the others are hand-made and cover edge cases. When something breaks on the real site: ask the owner to save the page (Ctrl+S → "Web Page, HTML only") into `incoming-pages/` (git-ignored, raw pages never get committed), turn it into a fixture with `scripts/clean-page.js` (see `test/fixtures/README.md`), check the result yourself for personal data (name, address, username, e-mail, order numbers), write a failing test, then fix the parser. Never print personal data from raw pages in the chat.
 - The wizard page also renders every card twice (desktop table + `.d-md-none` mobile copy); `parseWizard` uses the desktop rows. `clean-page.js` replaces the owner's country in shipping tooltips with `[country]`.
 - Cardmarket renders every cart row twice (desktop table + mobile copy in `.d-lg-none`); `parseCart` must count each card once. Rows without a card image have **no product ID** in the HTML (name lookup is the fallback).

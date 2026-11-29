@@ -6,12 +6,13 @@
  *   node scripts/clean-page.js cart   incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   node scripts/clean-page.js offers incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   node scripts/clean-page.js wizard incoming-pages/<saved>.htm test/fixtures/<name>.html
+ *   node scripts/clean-page.js wants  incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   options: --forbid "text1,text2"   extra strings that must not appear in the output
  *            --debug                  on failure, show where leaks are (leaked text masked)
  *
  * Allowlist approach: only the parts the parsers read are kept (the cart's
  * .shipment-block sections, the seller page's offer table, or the shopping wizard's
- * Results Summary and seller blocks). Scripts, forms,
+ * Results Summary and seller blocks, or a wants list's desktop table). Scripts, forms,
  * inputs and tokens are removed, usernames become Seller1, Seller2, …, and
  * numeric IDs that identify the account (wants lists, shipments, sellers) are
  * dropped. Finally the output is checked against strings taken from the
@@ -37,8 +38,8 @@ if (debug) args.splice(debugIdx, 1);
 const forbidIdx = args.indexOf("--forbid");
 const extraForbidden = forbidIdx >= 0 ? (args.splice(forbidIdx, 2)[1] || "").split(",").map((s) => s.trim()).filter(Boolean) : [];
 const [kind, input, output] = args;
-if (!["cart", "offers", "wizard"].includes(kind) || !input || !output) {
-  fail("usage: node scripts/clean-page.js <cart|offers|wizard> <saved page> <fixture> [--forbid \"a,b\"]");
+if (!["cart", "offers", "wizard", "wants"].includes(kind) || !input || !output) {
+  fail("usage: node scripts/clean-page.js <cart|offers|wizard|wants><saved page> <fixture> [--forbid \"a,b\"]");
 }
 
 const original = fs.readFileSync(input, "utf8");
@@ -79,7 +80,7 @@ for (const name of aliases.keys()) forbidden.add(name);
 // Account-specific numeric IDs: sellers in this cart, shipments, wants lists. Replaced by 0.
 /** @type {Set<string>} */
 const accountIds = new Set();
-const ID_RE = /\bid="?seller(\d+)|name="idSeller" value="(\d+)|idShipment(?:=|" value=")(\d+)|name="idShipment" value="(\d+)|idWantslist=(\d+)/g;
+const ID_RE = /\bid="?seller(\d+)|name="idSeller" value="(\d+)|idShipment(?:=|" value=")(\d+)|name="idShipment" value="(\d+)|idWantslist=(\d+)|\/Wants\/(\d+)|name="idWantsList" value="(\d+)/g;
 for (const m of original.matchAll(ID_RE)) {
   const id = m.slice(1).find(Boolean);
   if (id) accountIds.add(id);
@@ -98,6 +99,11 @@ if (kind === "cart") {
   if (!summary || !firstBlock) fail("no #ShoppingWizardResult / .detailed-result-card found: is this a shopping wizard results page?");
   // The seller blocks sit in one .row of columns; keep that row so the layout stays as on the site.
   keep = [summary, /** @type {Element} */ (firstBlock.closest(".row") || firstBlock.parentElement)];
+} else if (kind === "wants") {
+  // Only the desktop table: the list's name (page title) and the mobile copy aren't needed.
+  const table = doc.querySelector("table td.name")?.closest("table");
+  if (!table) fail("no wants table (td.name) found: is this a wants list page?");
+  keep = [table];
 } else {
   const table = doc.querySelector(".article-row")?.closest(".table, table, section");
   if (!table) fail("no offer rows (.article-row) found: is this a seller offers page?");
@@ -115,6 +121,9 @@ for (const el of main.querySelectorAll("input, select, textarea, button")) el.re
 for (const form of main.querySelectorAll("form")) form.replaceWith(...form.childNodes);
 // Links to messages / order history of a user aren't needed.
 for (const a of main.querySelectorAll("a[href*='/Messages/'], a[href*='username=']")) a.remove();
+// Wants: the edit links and want ids point into the account's own lists.
+for (const a of main.querySelectorAll("a[href*='/Wants/']")) a.remove();
+for (const el of main.querySelectorAll("[data-id-want]")) el.removeAttribute("data-id-want");
 
 // Longest first, so "Name Surname" is replaced before "Name".
 const usersLongestFirst = [...aliases].sort((a, b) => b[0].length - a[0].length);

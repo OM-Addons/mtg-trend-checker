@@ -1,10 +1,10 @@
 # Cardmarket MTG Trend Checker (Firefox)
 
-Compares Magic: The Gathering prices on Cardmarket with the trend price of the **cheapest English printing** of each card, in your shopping cart, in the shopping wizard results and on seller pages. Or, if you prefer, with the trend of the **exact printing** on offer (see [Compare with](#compare-with-cheapest-english-or-this-printing)).
+Compares Magic: The Gathering prices on Cardmarket with the trend price of the **cheapest English printing** of each card, in your shopping cart, in the shopping wizard results, on seller pages and on your wants lists. Or, if you prefer, with the trend of the **exact printing** on offer (see [Compare with](#compare-with-cheapest-english-or-this-printing)).
 
 ## Compare with: cheapest English or this printing
 
-The overview box (bottom-right, on the cart, the shopping wizard results and seller pages) has a switch: **Cheapest EN** / **This printing**. The choice is remembered on every page until you switch back. You can also set it in the settings.
+The overview box (bottom-right, on the cart, the shopping wizard results, seller pages and wants lists) has a switch: **Cheapest EN** / **This printing**. The choice is remembered on every page until you switch back. You can also set it in the settings.
 - **Cheapest EN** (default): the lowest trend of all English printings of the card, whichever set the offer is from.
 - **This printing**: the trend of the exact printing on offer. Foil offers (Cardmarket's foil icon) are compared with that printing's foil trend, other offers with its normal trend. If that printing has no trend for that finish, or the offer has no product ID (some seller-page rows without a picture), the card counts as having no trend. On a seller page it is listed under "couldn't be priced", and in the cart that seller becomes "incomplete" (yellow).
 
@@ -43,6 +43,15 @@ The same check on the results of Cardmarket's shopping wizard (`cardmarket.com/<
 - The overview box shows the overall verdict, how many sellers are worth it, and the list of sellers (click one to jump to it).
 - The verdicts always cover the whole result, like Cardmarket's own Total. Unticking cards doesn't change them. Once you add cards to your cart, the cart check covers what you actually picked.
 
+## Wants lists
+
+On one of your wants lists (`cardmarket.com/<lang>/Magic/Wants/<list>`) every want gets its trend, so you can see if your max price makes sense:
+- In the **Buy Price** column, under your max price: how far it is under or over the trend (e.g. "▲ 3,00 €", "▼ 2,00 €", "=") and the trend itself ("Trend 4,00 €"), as in the cart. Wants without a max price show only the trend. A max price under the trend is not green: it's no bargain, the want just may not be filled.
+- Under the card name: "(Trend from: <set>)", and "⚠️ <set> (filtered set)" if the expansion you chose is one "Cheapest EN" skips.
+- **Cheapest EN** works for every want, also with Expansion "Any". **This printing** only works for wants with a chosen expansion (the foil trend if the want is Foil: Yes); wants with Expansion "Any" show "no trend" and aren't looked up.
+- Every want is looked up, whatever its max price or languages.
+- The overview box has the usual switches and buttons, how many wants were priced, and a list of wants that couldn't be priced (click one to jump to it). No totals.
+
 ## Seller offer pages: under-trend deals
 
 On `cardmarket.com/<lang>/Magic/Users/<seller>/Offers/Singles` every offer is checked against the trend (cheapest English printing, or this printing):
@@ -63,11 +72,11 @@ These price ranges can be changed in the settings (see below). Offers below the 
 - Only the page you're viewing is checked, so with a 20-per-page shop you check page by page. Sort by price descending to see the expensive cards first.
 - By default only English offers are checked, and non-English offers aren't looked up at all. If an offer's language can't be read from the flag icon, it is checked anyway.
 
-**Turning it off:** the **⏻ Off** button at the top of the overview box (cart, wizard and seller pages) turns the add-on off on every Cardmarket page: no notes, no price lookups, just a small **⏻ On** button in the corner. Click it to turn the add-on back on.
+**Turning it off:** the **⏻ Off** button at the top of the overview box (cart, wizard, seller pages and wants lists) turns the add-on off on every Cardmarket page: no notes, no price lookups, just a small **⏻ On** button in the corner. Click it to turn the add-on back on.
 
 **Minimizing the box:** the **–** button at the top of the overview box shrinks it to one line with the title and a short summary (e.g. "Under-trend deals · 🔥 3 deals" or "MTG cart check · ✅ 2 · ❌ 1 · ⚠️ 0"). Click that line to get the full box back. The choice is remembered on every Cardmarket page until you restore it. The checks and the card notes keep working while the box is minimized.
 
-**Settings:** `about:addons` → *Cardmarket MTG Trend Checker* → **Preferences**, or the **Settings** button in the overview box (cart, shopping wizard and seller pages). You can change what to compare with, which printings "Cheapest EN" skips, the English-only filter and the price ranges. For the ranges you can edit, add (up to 10) and remove them. Each range has a start price and a percentage, and runs until the next range starts. The settings page shows each range and which offers are ignored. Set the first range to start at €0 to check every offer. Every change is saved straight away (there is no Save button); a short "Saved ✓" confirms it. If a price range is invalid, it's marked red and your ranges aren't saved until you fix it (other changes still are). **Reset to defaults** asks first and leaves the ⏻ On/Off and minimize choices alone. Changes apply immediately to open seller pages. The **What's new** link at the top of the settings page describes the features and lists the changes in each new version. Hover over a small **i** for more details on a setting.
+**Settings:** `about:addons` → *Cardmarket MTG Trend Checker* → **Preferences**, or the **Settings** button in the overview box (cart, shopping wizard, seller pages and wants lists). You can change what to compare with, which printings "Cheapest EN" skips, the English-only filter and the price ranges. For the ranges you can edit, add (up to 10) and remove them. Each range has a start price and a percentage, and runs until the next range starts. The settings page shows each range and which offers are ignored. Set the first range to start at €0 to check every offer. Every change is saved straight away (there is no Save button); a short "Saved ✓" confirms it. If a price range is invalid, it's marked red and your ranges aren't saved until you fix it (other changes still are). **Reset to defaults** asks first and leaves the ⏻ On/Off and minimize choices alone. Changes apply immediately to open seller pages. The **What's new** link at the top of the settings page describes the features and lists the changes in each new version. Hover over a small **i** for more details on a setting.
 
 ## Install
 
@@ -105,7 +114,7 @@ Results are cached for 24 hours (Scryfall updates prices once a day). Once a day
 Cardmarket doesn't publish a trend price per language. The trend for a printing is calculated from sales in all languages. So "English" here means *only printings that exist in English are considered*, e.g. Japanese-only or Foreign Black Border printings are excluded. The trend value itself is still Cardmarket's all-language trend.
 
 ## Troubleshooting
-- **Nothing appears:** Cardmarket may have changed its page structure. The selectors are in `extension/src/parse.js` (cart), `extension/src/wizard.js` (shopping wizard) and `extension/src/offers.js` (seller pages). Open the browser console (F12) and look for `[CMC]` messages.
+- **Nothing appears:** Cardmarket may have changed its page structure. The selectors are in `extension/src/parse.js` (cart), `extension/src/wizard.js` (shopping wizard), `extension/src/wants.js` (wants lists) and `extension/src/offers.js` (seller pages). Open the browser console (F12) and look for `[CMC]` messages.
 - **Cardmarket shows "Error 1015 / You are being rate limited":** Cardmarket's Cloudflare protection has blocked your IP address for sending too many requests. The add-on itself never sends requests to Cardmarket (only to Scryfall). Wait, or restart your router to get a new IP address, and click through pages less quickly.
 - **⚠️ Couldn't read seller total:** the `.summary` box has a different layout. Save the page (Ctrl+S, "Web Page, HTML only") so the parser can be fixed against it; see `test/fixtures/README.md`.
 - Only cards are priced. Sealed products in the cart show "No English trend price found" (or "No trend for this printing") and make that seller "incomplete".

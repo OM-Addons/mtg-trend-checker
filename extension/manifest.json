@@ -41,6 +41,13 @@
       "js": ["src/parse.js", "src/prices.js", "src/settings.js", "src/onoff.js", "src/verdict.js", "src/wizard.js"],
       "css": ["src/styles.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.cardmarket.com/*/Magic/Wants/*"],
+      "exclude_matches": ["https://www.cardmarket.com/*/Magic/Wants/ShoppingWizard*"],
+      "js": ["src/parse.js", "src/prices.js", "src/settings.js", "src/onoff.js", "src/verdict.js", "src/wants.js"],
+      "css": ["src/styles.css"],
+      "run_at": "document_idle"
     }
   ]
 }

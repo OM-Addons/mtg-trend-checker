@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Trend prices on your wants lists:** every want now shows its trend under your max price (Buy Price), with how far your max price is under or over it (e.g. "▲ 3,00 €"), and the set the trend is from under the name. The Cheapest EN / This printing switch works here too. "This printing" only works for wants with a chosen expansion (foil trend for Foil: Yes); wants with Expansion "Any" show "no trend" then.
 - **Warning for printings from skipped sets:** if a card on a seller page, in the cart or in the shopping wizard is itself from a set you skip for "Cheapest EN" (e.g. a gold-bordered World Championship card), it now says so under the name, e.g. "⚠️ World Championship Decks 1997 (filtered set)". Those often look like huge deals but aren't the normal card. The overview box counts them. Nothing else changes: the card is still compared with the normal trend.
 
 ## 2.3.0 - 2026-11-25

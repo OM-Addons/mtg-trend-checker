@@ -304,7 +304,8 @@
       // (except once for entries cached before this, see printingForProduct). Not when every
       // printing is skipped: the note already says "excluded set" then.
       const ex = opts.exclude;
-      if (found && productId && ex && (ex.types.length || ex.sets.length) && !found.excludedFallback) {
+      // A want with Expansion "Any" has no own printing: its product id only found the card.
+      if (found && productId && !opts.anyPrinting && ex && (ex.types.length || ex.sets.length) && !found.excludedFallback) {
         const info = await printingForProduct(productId);
         if (info && isSkipped(info.setType, info.setCode, ex)) found.filteredSet = info.set;
       }

@@ -93,8 +93,10 @@
    * one (layout not recognised): the full note under the name, as before.
    * @param {CartArticle} a @param {TrendInfo | undefined} p @param {TrendSource} source
    * @param {Element} cell name cell @param {Element | null} [priceCell]
+   * @param {{green?: boolean}} [opts] green: false on the wants list, where the "price" is your max
+   *   price and being under trend is no bargain
    */
-  function annotateArticle(a, p, source, cell, priceCell) {
+  function annotateArticle(a, p, source, cell, priceCell, opts = {}) {
     const byPrinting = source === "printing";
     // Own line below the name, even if Cardmarket lays the cell out as a flex row (styles.css).
     const note = cmcEl("div", "cmc-note cmc-name-note");
@@ -106,7 +108,7 @@
     } else {
       if (priceCell) {
         // Under trend: green like a seller-page deal (owner's wish); the ▼ keeps it readable without colour.
-        const under = a.unitPrice != null && Math.round(a.unitPrice * 100) < Math.round(p.trend * 100);
+        const under = opts.green !== false && a.unitPrice != null && Math.round(a.unitPrice * 100) < Math.round(p.trend * 100);
         priceCell.appendChild(priceNote(a.unitPrice, p.trend, { green: under, labelsFirst: true }));
       } else {
         note.append(`${byPrinting ? "Trend of this printing" : "Cheapest EN trend"}: ${fmt(p.trend)} `);
