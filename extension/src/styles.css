@@ -91,3 +91,12 @@
 
 /* The card itself is a printing from a skipped set: the ⚠️ text says it, the colour only adds to it. */
 .cmc-filtered-note { color: #a06f00; font-weight: 600; }
+
+/* A want's edit page: under Cardmarket's Buy Price field (its value is right-aligned), the
+   difference, "Trend … · Recommended … [Use]" and the set, right-aligned like the field. */
+.cmc-want-edit { text-align: right; margin-top: 4px; }
+.cmc-want-edit .cmc-note { font-size: 13px; }
+.cmc-use { margin-left: 2px; font-size: 12px; }
+.cmc-pct-row { display: block; margin-bottom: 6px; }
+.cmc-pct { width: 4em; font: inherit; padding: 0 4px; }
+.cmc-pct.cmc-invalid { outline: 2px solid #c5221f; outline-offset: 1px; }

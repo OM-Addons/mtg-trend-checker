@@ -258,6 +258,30 @@
   }
 
   /**
+   * "This printing" for a want's edit page with several chosen printings: there Cardmarket
+   * gives the exact product id of each, so the lowest of exactly those printings is used
+   * (owner's choice, like the list's lowest of the chosen sets). One call per printing, cached
+   * (cmc:print:). Printings Scryfall doesn't know, or without a trend for the finish, go in
+   * `missingSets` under their Cardmarket name.
+   * @param {{id: string, set: string}[]} printings @param {boolean} foil
+   * @returns {Promise<Omit<TrendInfo, "url"> | null>} null when none has a trend
+   */
+  async function lowestOfPrintings(printings, foil) {
+    /** @type {Omit<TrendInfo, "url"> | null} */
+    let best = null;
+    /** @type {MissingSet[]} */
+    const missingSets = [];
+    for (const { id, set } of printings) {
+      const info = await printingForProduct(id);
+      const t = info ? printingTrend(info, foil) : null;
+      if (!t) missingSets.push({ set, why: info ? "no trend" : "not found" });
+      else if (!best || t.trend < best.trend) best = t;
+    }
+    if (!best) return null;
+    return Object.assign(best, { printings: printings.length, chosenSets: printings.length, missingSets });
+  }
+
+  /**
    * The set part of a note, e.g. "M10", "M10, foil", "M10, 2 cheaper filtered",
    * "WC97, excluded set" (every printing was in a skipped set), or for a want with several
    * chosen expansions "8ED, lowest of 3 sets" / "8ED, 1 of 3 not found", or for a want with
@@ -344,7 +368,8 @@
    * "cheapestEnglish" (default): product id (or name) -> card -> cheapest English printing.
    * "printing": product id -> that printing. Without a product id the printing is unknown,
    * so there is no trend (and no API call). With `opts.sets` (a want with several chosen
-   * expansions): the lowest trend of those sets.
+   * expansions): the lowest trend of those sets; with `opts.printings` (a want's edit page):
+   * the lowest trend of those exact printings.
    * @param {string | null} productId @param {string} fallbackName @param {LookupOptions} [opts]
    * @returns {Promise<TrendInfo | null>}
    */
@@ -354,7 +379,10 @@
     await cleanupBeforeFirstLookup();
     /** @type {Omit<TrendInfo, "url"> | null} */
     let found = null;
-    if (source === "printing" && opts.sets && opts.sets.length) {
+    if (source === "printing" && opts.printings && opts.printings.length) {
+      // A want's edit page with several chosen printings: the lowest of exactly those.
+      found = await lowestOfPrintings(opts.printings, !!opts.foil);
+    } else if (source === "printing" && opts.sets && opts.sets.length) {
       // Several chosen expansions: the product id (or name) only finds the card.
       const card = await cardForProduct(productId, fallbackName);
       const best = card && card.oracleId ? await lowestOfSets(card.oracleId, opts.sets, !!opts.foil) : null;

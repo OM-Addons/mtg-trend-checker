@@ -10,7 +10,7 @@ const FIXTURES = path.join(__dirname, "fixtures");
 const CART_SCRIPTS = ["parse.js", "prices.js", "settings.js", "onoff.js", "verdict.js", "content.js"];
 const OFFER_SCRIPTS = ["parse.js", "prices.js", "settings.js", "onoff.js", "offers.js"];
 const WIZARD_SCRIPTS = ["parse.js", "prices.js", "settings.js", "onoff.js", "verdict.js", "wizard.js"];
-const WANTS_SCRIPTS = ["parse.js", "prices.js", "settings.js", "onoff.js", "verdict.js", "wants.js"];
+const WANTS_SCRIPTS = ["parse.js", "prices.js", "settings.js", "onoff.js", "verdict.js", "wants.js", "wantedit.js"];
 
 function fixture(name) {
   return fs.readFileSync(path.join(FIXTURES, name), "utf8");

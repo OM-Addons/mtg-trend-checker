@@ -30,6 +30,8 @@
     // and sets (lowercase Scryfall set codes). Memorabilia is skipped by default (owner's choice).
     excludedCategories: ["memorabilia"],
     excludedSets: [],
+    // A want's edit page: "Recommended" buy price = this many % under the trend (whole numbers 0–99).
+    recommendPct: 25,
   };
   const MAX_BRACKETS = 10;
   const MAX_EXCLUDED_SETS = 300;
@@ -58,6 +60,19 @@
       excludedCategories: [...DEFAULTS.excludedCategories],
       excludedSets: [...DEFAULTS.excludedSets],
     };
+  }
+
+  /** A usable "Recommended" percentage: a whole number from 0 to 99. @param {unknown} v */
+  const validRecommendPct = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 99;
+
+  /**
+   * Recommended buy price: the trend minus `pct` %, rounded down to the cent (owner's choice:
+   * never above that amount). Worked out in whole cents, so 10,00 € at 25% is exactly 7,50 €.
+   * @param {number} trend @param {number} pct
+   */
+  function recommendedPrice(trend, pct) {
+    const c = Math.round(trend * 100) * (100 - pct);
+    return Math.floor(c / 100 + 1e-9) / 100;
   }
 
   /** Euro amounts are compared in whole cents to avoid float noise (2.9999 vs 3). */
@@ -173,6 +188,7 @@
       // Settings saved before this feature have neither key: they get the defaults (Memorabilia skipped).
       excludedCategories: normalizeCategories(s.excludedCategories),
       excludedSets: normalizeSetCodes(s.excludedSets),
+      recommendPct: validRecommendPct(s.recommendPct) ? s.recommendPct : DEFAULTS.recommendPct,
     };
   }
 
@@ -229,6 +245,6 @@
 
   root.CMC = Object.assign(root.CMC || {}, {
     DEFAULTS, MAX_BRACKETS, SET_CATEGORIES, defaults, exclusionOf, normalizeSetCodes, getSettings, saveSettings, migrate,
-    normalizeBrackets, validateBrackets, requiredDiscount, ignoredBelow, rangeLabel, fmtEuro,
+    normalizeBrackets, validateBrackets, requiredDiscount, ignoredBelow, rangeLabel, fmtEuro, validRecommendPct, recommendedPrice,
   });
 })(typeof globalThis !== "undefined" ? globalThis : window);

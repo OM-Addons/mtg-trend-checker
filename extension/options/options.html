@@ -50,7 +50,7 @@
     #chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
     #chips button { font-size: 12px; border-radius: 12px; padding: 1px 9px; background: #e9f6ec; border-color: #9cd3ab; }
     #setList { max-height: 220px; overflow-y: auto; margin-top: 4px; }
-    #error { color: var(--red); font-size: 13px; }
+    #error, #pctError { color: var(--red); font-size: 13px; }
 
     footer { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
     #saved { position: fixed; right: 16px; bottom: 16px; background: var(--green); color: #fff; border-radius: 6px; padding: 4px 12px;
@@ -109,6 +109,14 @@
     <div id="chips"></div>
     <p class="hint" id="setStatus"></p>
     <div id="setList"></div>
+  </section>
+
+  <section class="card">
+    <h2>Wants</h2>
+    <h3>Recommended buy price</h3>
+    <p><label><input type="number" id="recommendPct" min="0" max="99" step="1" aria-label="Recommended buy price: % under trend"> % under trend</label></p>
+    <p id="pctError" class="hint" role="alert"></p>
+    <p class="hint">Shown when you edit a want, next to its trend, with a button to put it in Buy Price. Rounded down to the cent. Also changeable in the overview box there.</p>
   </section>
 
   <footer>

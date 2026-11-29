@@ -186,9 +186,10 @@
     if (running) return;
     running = true;
     try {
-      removeMarks();
       again = false;
+      // Not the list (e.g. a want's edit page, which wantedit.js handles): leave the page alone.
       if (!isWantsListPage(root.location.pathname)) return;
+      removeMarks();
       // Turned off: nothing is parsed or looked up, only the "On" button is shown.
       const settings = await getSettings();
       trackMinimized(settings);
@@ -255,10 +256,11 @@
   if (!root.CMC_NO_AUTORUN) {
     run();
     // Settings changed (here or in another tab): check again, except when only the box was
-    // minimized or restored (onoff.js shows that without a new check).
+    // minimized or restored (onoff.js shows that without a new check) or the % changed.
     if (typeof browser !== "undefined") browser.storage.onChanged.addListener((c) => {
       if (!c.settings) return;
-      const strip = (/** @type {unknown} */ v) => JSON.stringify({ ...migrate(v), minimized: false });
+      // recommendPct is only used on a want's edit page.
+      const strip = (/** @type {unknown} */ v) => JSON.stringify({ ...migrate(v), minimized: false, recommendPct: 0 });
       if (strip(c.settings.oldValue) !== strip(c.settings.newValue)) restart();
     });
   }

@@ -91,7 +91,7 @@ test("settings from older versions (three fixed percentages) become brackets", (
   const { migrate } = cmc();
   assert.deepEqual(plain(migrate({ pctLow: 30, pctMid: 20, pctHigh: 12, englishOnly: false, desktopNotify: true })), {
     brackets: [{ from: 1, pct: 30 }, { from: 3, pct: 20 }, { from: 5, pct: 12 }], dealMode: "ranges", trendSource: "cheapestEnglish", englishOnly: false, enabled: true, minimized: false,
-    excludedCategories: ["memorabilia"], excludedSets: [],
+    excludedCategories: ["memorabilia"], excludedSets: [], recommendPct: 25,
   });
   assert.deepEqual(plain(migrate({ pctMid: 18 }).brackets), [{ from: 1, pct: 25 }, { from: 3, pct: 18 }, { from: 5, pct: 10 }]);
   // New-style settings are kept (old keys are ignored once brackets exist).
@@ -107,7 +107,7 @@ test("getSettings migrates what is in storage, saveSettings stores sorted bracke
   await saveSettings({ ...s, brackets: [{ from: 4, pct: 1 }, { from: 0.5, pct: 2 }] });
   assert.deepEqual(browser.storage.local.data.settings, {
     brackets: [{ from: 0.5, pct: 2 }, { from: 4, pct: 1 }], dealMode: "ranges", trendSource: "cheapestEnglish", englishOnly: true, enabled: true, minimized: false,
-    excludedCategories: ["memorabilia"], excludedSets: [],
+    excludedCategories: ["memorabilia"], excludedSets: [], recommendPct: 25,
   });
 });
 
@@ -228,9 +228,9 @@ test("settings page: has no Save button, shows the version and says changes save
   assert.match(text(d.body), /Changes are saved automatically/);
 });
 
-test("settings page: Seller pages comes first, Trend price below it (owner's wish)", async () => {
+test("settings page: Seller pages comes first, Trend price below it (owner's wish), Wants last", async () => {
   const { d } = await optionsPage();
-  assert.deepEqual([...d.querySelectorAll("section.card h2")].map(text), ["Seller pages", "Trend price"]);
+  assert.deepEqual([...d.querySelectorAll("section.card h2")].map(text), ["Seller pages", "Trend price", "Wants"]);
 });
 
 test("settings page: every change saves itself, ranges are sorted when you leave the field", async () => {
@@ -242,7 +242,7 @@ test("settings page: every change saves itself, ranges are sorted when you leave
   await settle();
   assert.deepEqual(stored(), {
     brackets: [{ from: 3, pct: 15 }, { from: 5, pct: 10 }, { from: 8, pct: 7 }], dealMode: "ranges", trendSource: "cheapestEnglish", englishOnly: false, enabled: true, minimized: false,
-    excludedCategories: ["memorabilia"], excludedSets: [],
+    excludedCategories: ["memorabilia"], excludedSets: [], recommendPct: 25,
   });
   assert.deepEqual(rows().map((r) => r.from), ["3", "5", "8"]);
   assert.equal(text(d.getElementById("saved")), "Saved ✓");
@@ -438,4 +438,25 @@ test("no notification option on the settings page and no notifications permissio
   assert.doesNotMatch(d.body.textContent, /notification/i);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   assert.ok(!manifest.permissions.includes("notifications"));
+});
+
+// ---------------------------------------------------------------------------
+// Recommended buy price % (a want's edit page)
+// ---------------------------------------------------------------------------
+
+test("settings page: the recommended % loads and saves; invalid values are marked and not saved", async () => {
+  const { d, commit, stored } = await optionsPage({ brackets: DEFAULT_BRACKETS, recommendPct: 30 });
+  const pct = d.getElementById("recommendPct");
+  assert.equal(pct.value, "30");
+  await commit(pct, "40");
+  assert.equal(stored().recommendPct, 40);
+  for (const bad of ["100", "2.5", ""]) {
+    await commit(pct, bad);
+    assert.ok(pct.classList.contains("invalid"), bad);
+    assert.match(d.getElementById("pctError").textContent, /whole number from 0 to 99/);
+    assert.equal(stored().recommendPct, 40, bad);
+  }
+  await commit(pct, "0");
+  assert.equal(stored().recommendPct, 0);
+  assert.equal(d.getElementById("pctError").textContent, "");
 });

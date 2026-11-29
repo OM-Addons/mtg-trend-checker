@@ -52,6 +52,22 @@ On one of your wants lists (`cardmarket.com/<lang>/Magic/Wants/<list>`) every wa
 - Every want is looked up, whatever its max price or languages.
 - The overview box has the usual switches and buttons, how many wants were priced, and a list of wants that couldn't be priced (click one to jump to it). No totals.
 
+### Editing a want
+
+When you edit a single want (click it in the list: `cardmarket.com/<lang>/Magic/Wants/<list>/<want>`), the trend appears **under the Buy Price field**, with a **recommended buy price** next to it:
+
+```
+⚠️ ▲ 3,00 €                                  ← your Buy Price vs the trend (⚠️ when above it)
+Trend 10,00 € · Recommended 7,50 € [Use]
+(Trend from: Journey into Nyx)
+```
+
+- **Recommended** = the trend minus a percentage (25% by default), rounded down to the cent: 10,00 € at 25% → 7,50 €. **Use** puts it in the Buy Price field; you still click Cardmarket's **Save changes** yourself.
+- Change the percentage in the overview box ("Recommended: 25 % under trend") or on the settings page. It's saved as you type; only whole numbers from 0 to 99 are accepted.
+- **Cheapest EN**: the cheapest English printing, whatever you chose under Expansion. If you chose exactly one printing and it's from a set you skip, "⚠️ <set> (filtered set)" shows too.
+- **This printing**: the trend of the chosen printing (the foil trend with Foil? Yes). With **several** chosen, the lowest trend of exactly those printings, e.g. "(Trend from: Mystery Booster, lowest of 2 sets)"; any without a trend are counted ("1 of 3 not found", hover to see which). With Expansion **"Any"** it uses the cheapest English printing and says: "No printing selected, using lowest EN printing as trend".
+- It follows the form as you change it: picking another expansion or Foil? looks the trend up again, and typing a Buy Price updates the ▲/▼ line straight away.
+
 ## Seller offer pages: under-trend deals
 
 On `cardmarket.com/<lang>/Magic/Users/<seller>/Offers/Singles` every offer is checked against the trend (cheapest English printing, or this printing):
@@ -76,7 +92,7 @@ These price ranges can be changed in the settings (see below). Offers below the 
 
 **Minimizing the box:** the **–** button at the top of the overview box shrinks it to one line with the title and a short summary (e.g. "Under-trend deals · 🔥 3 deals" or "MTG cart check · ✅ 2 · ❌ 1 · ⚠️ 0"). Click that line to get the full box back. The choice is remembered on every Cardmarket page until you restore it. The checks and the card notes keep working while the box is minimized.
 
-**Settings:** `about:addons` → *Cardmarket MTG Trend Checker* → **Preferences**, or the **Settings** button in the overview box (cart, shopping wizard, seller pages and wants lists). You can change what to compare with, which printings "Cheapest EN" skips, the English-only filter and the price ranges. For the ranges you can edit, add (up to 10) and remove them. Each range has a start price and a percentage, and runs until the next range starts. The settings page shows each range and which offers are ignored. Set the first range to start at €0 to check every offer. Every change is saved straight away (there is no Save button); a short "Saved ✓" confirms it. If a price range is invalid, it's marked red and your ranges aren't saved until you fix it (other changes still are). **Reset to defaults** asks first and leaves the ⏻ On/Off and minimize choices alone. Changes apply immediately to open seller pages. The **What's new** link at the top of the settings page describes the features and lists the changes in each new version. Hover over a small **i** for more details on a setting.
+**Settings:** `about:addons` → *Cardmarket MTG Trend Checker* → **Preferences**, or the **Settings** button in the overview box (cart, shopping wizard, seller pages, wants lists and when editing a want). You can change what to compare with, which printings "Cheapest EN" skips, the English-only filter, the price ranges and the recommended buy price percentage. For the ranges you can edit, add (up to 10) and remove them. Each range has a start price and a percentage, and runs until the next range starts. The settings page shows each range and which offers are ignored. Set the first range to start at €0 to check every offer. Every change is saved straight away (there is no Save button); a short "Saved ✓" confirms it. If a price range is invalid, it's marked red and your ranges aren't saved until you fix it (other changes still are). **Reset to defaults** asks first and leaves the ⏻ On/Off and minimize choices alone. Changes apply immediately to open seller pages. The **What's new** link at the top of the settings page describes the features and lists the changes in each new version. Hover over a small **i** for more details on a setting.
 
 ## Install
 

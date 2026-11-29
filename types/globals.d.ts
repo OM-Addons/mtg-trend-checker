@@ -136,6 +136,9 @@ interface LookupOptions {
   /** Cardmarket expansion names of a want with several chosen expansions: "printing" then uses
    * the lowest trend of those sets, and the product id only finds the card. */
   sets?: string[];
+  /** A want's edit page with several chosen printings (product id + Cardmarket expansion name):
+   * "printing" then uses the lowest trend of exactly those. */
+  printings?: { id: string; set: string }[];
 }
 
 /** One want on a wants list (/Magic/Wants/<list id>). */
@@ -148,6 +151,23 @@ interface Want extends CartArticle {
   /** The "Buy Price" (max price) cell, also where the trend goes. */
   priceCell: Element | null;
   nameCell: Element;
+}
+
+/** A want's edit page (/Magic/Wants/<list id>/<want id>), read from its form as it is now. */
+interface WantEdit {
+  /** Card name from the page title (only a fallback: a product id finds the card). */
+  name: string;
+  /** Every printing in the Expansion field: Cardmarket product id and expansion name. */
+  printings: { id: string; set: string }[];
+  /** The chosen ones ([] = "Any"). */
+  chosen: { id: string; set: string }[];
+  /** Foil? is Yes. */
+  foil: boolean;
+  /** What's in the Buy Price field, null if empty. */
+  buyPrice: number | null;
+  /** The Buy Price input group: the notes go right under it. */
+  priceGroup: Element;
+  priceInput: HTMLInputElement;
 }
 
 /** One printing as cached from Scryfall's /cards/cardmarket/{id}. */
@@ -201,6 +221,8 @@ interface Settings {
   excludedCategories: string[];
   /** Lowercase Scryfall set codes whose printings "Cheapest English printing" skips. */
   excludedSets: string[];
+  /** A want's edit page: the "Recommended" buy price is this many % under the trend (whole number 0–99, default 25). */
+  recommendPct: number;
 }
 
 /** Everything the scripts put on the shared global object. */
@@ -233,6 +255,8 @@ interface CMCNamespace {
   ignoredBelow(s: Settings): number;
   rangeLabel(from: number, allFroms: number[]): string;
   fmtEuro(n: number | null | undefined): string;
+  validRecommendPct(v: unknown): boolean;
+  recommendedPrice(trend: number, pct: number): number;
   priceNote(price: number | null, trend: number, opts?: { pct?: string; green?: boolean; labelsFirst?: boolean }): HTMLElement;
   // onoff.js (every page with an overview box)
   setEnabled(enabled: boolean): Promise<void>;
@@ -271,6 +295,10 @@ interface CMCNamespace {
   runWants(): Promise<void>;
   parseWants(doc: Document): Want[];
   isWantsListPage(path: string): boolean;
+  // wantedit.js (a want's edit page)
+  runWantEdit(): Promise<void>;
+  parseWantEdit(doc: Document): WantEdit | null;
+  isWantEditPage(path: string): boolean;
   // offers.js (seller pages)
   runOffers(): Promise<void>;
   parseOffers(doc: Document): Offer[];
