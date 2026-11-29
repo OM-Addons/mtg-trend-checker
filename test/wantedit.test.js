@@ -53,7 +53,7 @@ function choose(w, ids, via = "both") {
 }
 
 const until = async (cond) => { for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(cond(), "timed out"); };
-/** The lines under Buy Price, e.g. "⚠️ ▲ 3,00 € / Trend 4,00 € · Recommended 3,00 € Use". */
+/** The lines under Buy Price, e.g. "⚠️ ▲ 3,00 € / Trend 4,00 € / Recommended 3,00 € Use". */
 const lines = (w) => {
   const n = w.document.querySelector(".cmc-want-edit .cmc-price-note");
   return n ? [...n.children].map(text).join(" / ") || text(n) : "";
@@ -114,7 +114,7 @@ test("want edit page, cheapest EN: trend, difference and recommended price under
   const { w, fetch } = editPage();
   await w.CMC.runWantEdit();
   // Buy Price 7 vs trend 4: ⚠️ ▲ 3 over; recommended 4 × 0,75 = 3.
-  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € / Recommended 3,00 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Cheap Set)"]);
   // Right under Cardmarket's Buy Price field.
   assert.equal(w.document.getElementById("WantsWishPrice").nextElementSibling.className, "cmc-want-edit");
@@ -129,27 +129,27 @@ test("want edit page, cheapest EN: one chosen printing from a skipped set gets t
   const memo = { ...printing("athreos", 50, null, "World Champs"), set: "wc97", set_type: "memorabilia" };
   const { w } = editPage({ fetch: scryfall({ [JOU]: memo }), chosen: [JOU] });
   await w.CMC.runWantEdit();
-  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € / Recommended 3,00 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Cheap Set)", "⚠️ World Champs (filtered set)"]);
 });
 
 test("want edit page, this printing, 'Any': the cheapest EN printing, with the owner's note", async () => {
   const { w } = editPage({ settings: { trendSource: "printing" } });
   await w.CMC.runWantEdit();
-  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € / Recommended 3,00 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Cheap Set)", "No printing selected, using lowest EN printing as trend"]);
 });
 
 test("want edit page, this printing: one chosen printing gets its own trend (foil trend for Foil? Yes)", async () => {
   const p = editPage({ settings: { trendSource: "printing" }, chosen: [JOU] });
   await p.w.CMC.runWantEdit();
-  assert.equal(lines(p.w), "⚠️ ▲ 2,00 € / Trend 5,00 € · Recommended 3,75 € Use");
+  assert.equal(lines(p.w), "⚠️ ▲ 2,00 € / Trend 5,00 € / Recommended 3,75 € Use");
   assert.deepEqual(notes(p.w), ["(Trend from: Journey into Nyx)"]);
   assert.deepEqual(p.fetch.calls, [`/cards/cardmarket/${JOU}`]);
 
   const f = editPage({ settings: { trendSource: "printing" }, chosen: [JOU], foil: "Y" });
   await f.w.CMC.runWantEdit();
-  assert.equal(lines(f.w), "▼ 2,00 € / Trend 9,00 € · Recommended 6,75 € Use");
+  assert.equal(lines(f.w), "▼ 2,00 € / Trend 9,00 € / Recommended 6,75 € Use");
   assert.deepEqual(notes(f.w), ["(Trend from: Journey into Nyx, foil)"]);
 
   // Mystery Booster has no foil trend: no fallback, no recommended price.
@@ -163,7 +163,7 @@ test("want edit page, this printing: several chosen -> the lowest of exactly tho
   const { w, fetch } = editPage({ settings: { trendSource: "printing" }, chosen: [SLD, MB1] });
   await w.CMC.runWantEdit();
   // JOU (5) isn't chosen, so Mystery Booster (6) is the lowest.
-  assert.equal(lines(w), "⚠️ ▲ 1,00 € / Trend 6,00 € · Recommended 4,50 € Use");
+  assert.equal(lines(w), "⚠️ ▲ 1,00 € / Trend 6,00 € / Recommended 4,50 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Mystery Booster, lowest of 2 sets)"]);
   assert.deepEqual(fetch.calls.sort(), [`/cards/cardmarket/${MB1}`, `/cards/cardmarket/${SLD}`].sort());
 });
@@ -173,7 +173,7 @@ test("want edit page, this printing, several chosen: missing ones are counted an
   const { w } = editPage({ settings: { trendSource: "printing" }, fetch, chosen: [SLD, MB1, JOU], foil: "Y" });
   await w.CMC.runWantEdit();
   // Foil: SLD unknown to Scryfall, MB1 without foil trend, JOU 9.
-  assert.equal(lines(w), "▼ 2,00 € / Trend 9,00 € · Recommended 6,75 € Use");
+  assert.equal(lines(w), "▼ 2,00 € / Trend 9,00 € / Recommended 6,75 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Journey into Nyx, foil, 2 of 3 not found)"]);
   assert.equal(w.document.querySelector(".cmc-want-edit .cmc-from").title, "Not found: Secret Lair Drop Series\nNo foil trend: Mystery Booster");
 
@@ -186,7 +186,7 @@ test("want edit page, this printing, several chosen: missing ones are counted an
 test("want edit page, cheapest EN with several chosen: still the cheapest English printing", async () => {
   const { w } = editPage({ chosen: [SLD, MB1] });
   await w.CMC.runWantEdit();
-  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "⚠️ ▲ 3,00 € / Trend 4,00 € / Recommended 3,00 € Use");
   assert.deepEqual(notes(w), ["(Trend from: Cheap Set)"]);
 });
 
@@ -194,7 +194,7 @@ test("want edit page: no Buy Price -> only the trend and the recommended price",
   const { w } = editPage();
   priceInput(w).value = "";
   await w.CMC.runWantEdit();
-  assert.equal(lines(w), "Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "Trend 4,00 € / Recommended 3,00 € Use");
 });
 
 test("want edit page: typing a Buy Price updates the difference without a lookup", async () => {
@@ -202,9 +202,9 @@ test("want edit page: typing a Buy Price updates the difference without a lookup
   await w.CMC.runWantEdit();
   const calls = fetch.calls.length;
   typePrice(w, "3,5");
-  assert.equal(lines(w), "▼ 0,50 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "▼ 0,50 € / Trend 4,00 € / Recommended 3,00 € Use");
   typePrice(w, "4.00");
-  assert.equal(lines(w), "= 0,00 € / Trend 4,00 € · Recommended 3,00 € Use", "equal: no warning");
+  assert.equal(lines(w), "= 0,00 € / Trend 4,00 € / Recommended 3,00 € Use", "equal: no warning");
   assert.equal(fetch.calls.length, calls);
 });
 
@@ -215,7 +215,7 @@ test("want edit page: 'Use' puts the recommended price in Buy Price, without sub
   assert.equal(use.type, "button", "inside Cardmarket's form: must not submit it");
   use.click();
   assert.equal(priceInput(w).value, "3.00");
-  assert.equal(lines(w), "▼ 1,00 € / Trend 4,00 € · Recommended 3,00 € Use");
+  assert.equal(lines(w), "▼ 1,00 € / Trend 4,00 € / Recommended 3,00 € Use");
   // A comma in the field: the same format back.
   typePrice(w, "7,00");
   w.document.querySelector(".cmc-use").click();

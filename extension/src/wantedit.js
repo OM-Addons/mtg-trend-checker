@@ -139,18 +139,17 @@
         warn.title = "Your buy price is above the trend";
         diff.prepend(warn, " ");
       }
-      // "Recommended" right after the trend, on the same line (owner's wish).
+      // "Recommended" on its own line below the trend (owner's wish), same format.
       const rec = recommendedPrice(p.trend, pct);
-      const trendLine = note.lastElementChild;
-      const recSpan = el("span", "cmc-recommend");
-      recSpan.title = `Trend minus ${pct}%, rounded down to the cent`;
-      recSpan.append(" · ", el("span", "cmc-suffix", "Recommended"), " ", el("span", "cmc-amount", fmtCardmarket(rec)));
+      const recLine = el("div", "cmc-line cmc-recommend");
+      recLine.title = `Trend minus ${pct}%, rounded down to the cent`;
+      recLine.append(el("span", "cmc-suffix", "Recommended"), " ", el("span", "cmc-amount", fmtCardmarket(rec)));
       const use = /** @type {HTMLButtonElement} */ (el("button", "cmc-btn cmc-use", "Use"));
       use.type = "button"; // inside Cardmarket's form: must not submit it
       use.title = "Put this in Buy Price (then click Save changes)";
       use.onclick = (e) => { e.preventDefault(); fillPrice(f.priceInput, rec); };
-      recSpan.append(" ", use);
-      if (trendLine) trendLine.appendChild(recSpan);
+      recLine.append(" ", use);
+      note.appendChild(recLine);
       wrap.appendChild(note);
 
       const from = el("div", "cmc-note cmc-from");

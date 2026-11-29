@@ -54,11 +54,12 @@ On one of your wants lists (`cardmarket.com/<lang>/Magic/Wants/<list>`) every wa
 
 ### Editing a want
 
-When you edit a single want (click it in the list: `cardmarket.com/<lang>/Magic/Wants/<list>/<want>`), the trend appears **under the Buy Price field**, with a **recommended buy price** next to it:
+When you edit a single want (click it in the list: `cardmarket.com/<lang>/Magic/Wants/<list>/<want>`), the trend appears **under the Buy Price field**, with a **recommended buy price** below it:
 
 ```
 ⚠️ ▲ 3,00 €                                  ← your Buy Price vs the trend (⚠️ when above it)
-Trend 10,00 € · Recommended 7,50 € [Use]
+Trend 10,00 €
+Recommended 7,50 € [Use]
 (Trend from: Journey into Nyx)
 ```
 
