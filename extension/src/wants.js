@@ -4,6 +4,7 @@
  *  - "Cheapest EN": the cheapest English printing, also for wants with Expansion "Any".
  *  - "This printing": only for wants with a chosen expansion (foil trend for Foil: Yes). A want
  *    with Expansion "Any" has no printing, so no trend and no API call (owner's decision).
+ *    With several chosen expansions: the lowest trend of those sets, found by set name.
  * Every want is looked up, whatever its max price or languages (owner's choice). The overview
  * box has the controls and diagnostics only, no totals (owner's choice). */
 (function (root) {
@@ -36,6 +37,20 @@
   }
 
   /**
+   * The chosen expansions: one icon per set, its name in the tooltip (aria-label). "Any" has no
+   * icon, so it gives []. Several icons: more than one expansion was chosen.
+   * @param {Element} row @returns {string[]}
+   */
+  function expansionsOf(row) {
+    const cell = row.querySelector("td.expansion");
+    if (!cell) return [];
+    const names = [...cell.querySelectorAll(".expansion-symbol")]
+      .map((s) => (s.getAttribute("aria-label") || s.getAttribute("data-bs-original-title") || "").trim())
+      .filter(Boolean);
+    return [...new Set(names)];
+  }
+
+  /**
    * The wants in the desktop table. Cardmarket also renders a mobile copy (an accordion, not a
    * table), which is skipped so every want counts once.
    * A want with a chosen expansion links to /Products/Singles/<set>/<card>; with "Any" it links
@@ -58,6 +73,7 @@
         name: cleanName((link || nameCell).textContent),
         productId: productIdOf(row),
         specific: /\/Products\/Singles\//.test(href),
+        expansions: expansionsOf(row),
         unitPrice: priceCell ? parseEuro(priceCell.textContent) : null,
         qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
         foil: wantsFoil(row),
@@ -112,11 +128,34 @@
     document.body.appendChild(box);
   }
 
-  /** "This printing" but Expansion "Any": nothing to price (and no API call). @param {Want} w */
-  function noPrintingNote(w) {
+  /**
+   * "no trend" at the max price and why under the name, e.g. "This printing" with Expansion
+   * "Any" (nothing to price, no API call). @param {Want} w @param {string} why @param {string} [hover]
+   */
+  function noTrendNote(w, why, hover) {
     w.nameCell.classList.add("cmc-name-cell");
-    w.nameCell.appendChild(el("div", "cmc-note cmc-name-note cmc-muted", "No trend: no printing chosen (Expansion: Any)"));
+    const note = el("div", "cmc-note cmc-name-note cmc-muted", why);
+    if (hover) note.title = hover;
+    w.nameCell.appendChild(note);
     if (w.priceCell) w.priceCell.appendChild(el("div", "cmc-note cmc-price-note cmc-muted", "no trend"));
+  }
+
+  /** "This printing" with chosen expansions but no product link (several sets): priced by set name. @param {Want} w */
+  const bySets = (w) => !w.specific && w.expansions.length > 0;
+
+  /** "the 3 chosen sets" / "the chosen set". @param {Want} w */
+  const chosenSets = (w) => (w.expansions.length === 1 ? "the chosen set" : `the ${w.expansions.length} chosen sets`);
+
+  /**
+   * Hover text for "1 of 3 not found": which sets, and why. @param {MissingSet[]} missing @param {boolean} foil
+   */
+  function missingText(missing, foil) {
+    const notFound = missing.filter((m) => m.why === "not found").map((m) => m.set);
+    const noTrend = missing.filter((m) => m.why === "no trend").map((m) => m.set);
+    return [
+      notFound.length ? `Not found: ${notFound.join(", ")}` : "",
+      noTrend.length ? `${foil ? "No foil trend" : "No trend"}: ${noTrend.join(", ")}` : "",
+    ].filter(Boolean).join("\n");
   }
 
   /**
@@ -168,28 +207,34 @@
       const failed = [];
       for (const w of wants) {
         if (again) return; // settings changed mid-check: finally{} starts a fresh run
-        if (byPrinting && !w.specific) { failed.push({ w, reason: "no printing chosen" }); done.push({ w, p: null }); continue; }
-        if (byPrinting && !w.productId) { failed.push({ w, reason: "printing unknown (no product ID)" }); done.push({ w, p: null }); continue; }
+        const sets = byPrinting && bySets(w) ? w.expansions : undefined;
+        if (byPrinting && !w.specific && !sets) { failed.push({ w, reason: "no printing chosen" }); done.push({ w, p: null }); continue; }
+        if (byPrinting && !sets && !w.productId) { failed.push({ w, reason: "printing unknown (no product ID)" }); done.push({ w, p: null }); continue; }
         /** @type {TrendInfo | null} */
         let p = null;
         try {
-          p = await lookup(w.productId, w.name, { source, foil: w.foil, exclude: exclusionOf(settings), anyPrinting: !w.specific });
+          p = await lookup(w.productId, w.name, { source, foil: w.foil, exclude: exclusionOf(settings), anyPrinting: !w.specific, sets });
         } catch (e) {
           console.warn("[CMC] lookup failed", w.name, e);
           failed.push({ w, reason: "lookup error, try Refresh" });
           continue;
         }
-        if (!p) failed.push({ w, reason: !byPrinting ? "no English trend found" : w.foil ? "no foil trend for this printing" : "no trend for this printing" });
+        if (!p) failed.push({ w, reason: !byPrinting ? "no English trend found" : sets ? `no trend in ${chosenSets(w)}` : w.foil ? "no foil trend for this printing" : "no trend for this printing" });
         done.push({ w, p });
       }
 
       removeMarks();
       for (const { w, p } of done) {
-        if (byPrinting && !w.specific) noPrintingNote(w);
+        const sets = byPrinting && bySets(w);
+        if (byPrinting && !w.specific && !sets) noTrendNote(w, "No trend: no printing chosen (Expansion: Any)");
+        else if (sets && !p) noTrendNote(w, `No trend in ${chosenSets(w)}`, `Chosen: ${w.expansions.join(", ")}`);
         // Your max price vs trend, like the cart's price vs trend, but never green: a low max price is no bargain.
         else {
           annotateArticle(w, p || undefined, source, w.nameCell, w.priceCell, { green: false });
           if (p) warnIfOver(w, p.trend);
+          // "1 of 3 not found": hovering says which (owner's wish).
+          const note = w.nameCell.querySelector(".cmc-name-note");
+          if (p && p.missingSets && p.missingSets.length && note) /** @type {HTMLElement} */ (note).title = missingText(p.missingSets, w.foil);
         }
       }
       renderOverview({

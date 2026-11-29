@@ -91,6 +91,16 @@ interface TrendInfo {
   filteredSet?: string;
   /** Cheapest EN: every priced printing was in a skipped set, so the cheapest of them is used anyway. */
   excludedFallback?: boolean;
+  /** This printing, a want with several chosen expansions: how many were chosen. */
+  chosenSets?: number;
+  /** This printing, several chosen expansions: the ones without a trend (listed on hover). */
+  missingSets?: MissingSet[];
+}
+
+/** A chosen expansion of a want that couldn't be priced: no such printing, or no trend for the finish. */
+interface MissingSet {
+  set: string;
+  why: "not found" | "no trend";
 }
 
 /** Printings "Cheapest English printing" skips: Scryfall set types and lowercase set codes. */
@@ -121,12 +131,18 @@ interface LookupOptions {
   /** The product id only identifies the card, not a chosen printing (a want with Expansion "Any"):
    * used to find the card, but no filtered-set warning (only used for source "cheapestEnglish"). */
   anyPrinting?: boolean;
+  /** Cardmarket expansion names of a want with several chosen expansions: "printing" then uses
+   * the lowest trend of those sets, and the product id only finds the card. */
+  sets?: string[];
 }
 
 /** One want on a wants list (/Magic/Wants/<list id>). */
 interface Want extends CartArticle {
   /** The want names a specific expansion (link to /Products/Singles/…), not "Any". */
   specific: boolean;
+  /** Names in the Expansion cell: [] for "Any". With several chosen the name links to /Cards/…
+   * like "Any", so `specific` is false. */
+  expansions: string[];
   /** The "Buy Price" (max price) cell, also where the trend goes. */
   priceCell: Element | null;
   nameCell: Element;
@@ -197,7 +213,8 @@ interface CMCNamespace {
   lookup(productId: string | null, fallbackName: string, opts?: LookupOptions): Promise<TrendInfo | null>;
   clearCache(): Promise<void>;
   cleanupCache(now?: number): Promise<number>;
-  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback">): string;
+  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets">): string;
+  setKey(name: string): string;
   // settings.js
   DEFAULTS: Settings;
   MAX_BRACKETS: number;

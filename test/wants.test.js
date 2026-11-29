@@ -41,13 +41,13 @@ test("wants list: every want is read once, with printing, foil, max price and pr
   const w = loadPage(fixture("real-wants.html"), WANTS_SCRIPTS, null);
   const wants = w.CMC.parseWants(w.document).map(({ el, nameCell, priceCell, ...x }) => x);
   assert.deepEqual(plain(wants), [
-    { name: "Athreos, God of Passage", productId: IDS.athreos, specific: true, unitPrice: 7, qty: 1, foil: false },
-    { name: "Birds of Paradise", productId: IDS.birds, specific: false, unitPrice: 6, qty: 1, foil: false },
-    { name: "Bleachbone Verge", productId: IDS.bleachbone, specific: false, unitPrice: 6, qty: 1, foil: false },
-    { name: "Godless Shrine", productId: IDS.godless, specific: false, unitPrice: null, qty: 1, foil: true },
-    { name: "Lotho, Corrupt Shirriff", productId: IDS.lotho, specific: true, unitPrice: 7, qty: 1, foil: false },
-    { name: "Malakir Rebirth // Malakir Mire", productId: IDS.malakir, specific: false, unitPrice: 7, qty: 1, foil: false },
-    { name: "Warren Soultrader", productId: IDS.warren, specific: false, unitPrice: null, qty: 1, foil: false },
+    { name: "Athreos, God of Passage", productId: IDS.athreos, specific: true, expansions: ["Journey into Nyx"], unitPrice: 7, qty: 1, foil: false },
+    { name: "Birds of Paradise", productId: IDS.birds, specific: false, expansions: [], unitPrice: 6, qty: 1, foil: false },
+    { name: "Bleachbone Verge", productId: IDS.bleachbone, specific: false, expansions: [], unitPrice: 6, qty: 1, foil: false },
+    { name: "Godless Shrine", productId: IDS.godless, specific: false, expansions: [], unitPrice: null, qty: 1, foil: true },
+    { name: "Lotho, Corrupt Shirriff", productId: IDS.lotho, specific: true, expansions: ["The Lord of the Rings: Tales of Middle-earth"], unitPrice: 7, qty: 1, foil: false },
+    { name: "Malakir Rebirth // Malakir Mire", productId: IDS.malakir, specific: false, expansions: [], unitPrice: 7, qty: 1, foil: false },
+    { name: "Warren Soultrader", productId: IDS.warren, specific: false, expansions: [], unitPrice: null, qty: 1, foil: false },
   ]);
 });
 
@@ -190,3 +190,99 @@ test("wants list: no wants table -> the box says so", async () => {
   assert.ok(text(w.document.querySelector(".cmc-overview")).includes("No wants recognised"));
 });
 
+
+// --- several chosen expansions (real-wants-multi.html) -----------------------------------------
+// The same list saved later: Athreos is now "Any", Godless Shrine is gone, and Birds of Paradise
+// has three expansions chosen (Eighth Edition, Ravnica: City of Guilds, Commander: Foundations).
+// Its name links to /Cards/… like "Any"; its thumbnail is a fourth printing (MBCR).
+const BIRDS_SETS = ["Eighth Edition", "Ravnica: City of Guilds", "Commander: Foundations"];
+
+/** A printing as /cards/search returns it, with foil trend and finishes. */
+const setPrint = (set, eur, eurFoil = null, finishes = ["nonfoil", "foil"]) =>
+  ({ ...printing("x", eur, eurFoil, set, finishes), name: "Birds of Paradise" });
+
+function multiPage(settings, birdsPrints, foil = false) {
+  const fetch = scryfall({}, { [`o${IDS.birds}`]: birdsPrints });
+  const browser = fakeBrowser({ settings });
+  const w = loadPage(fixture("real-wants-multi.html"), WANTS_SCRIPTS, fetch, { browser, url: URL });
+  if (foil) rowOf(w, "Birds").querySelector("td.ternary-header").innerHTML = '<span name="yes"></span>';
+  return { w, fetch };
+}
+
+test("wants list: a want with several chosen expansions is read with all of them", () => {
+  const w = loadPage(fixture("real-wants-multi.html"), WANTS_SCRIPTS, null);
+  const birds = w.CMC.parseWants(w.document).find((x) => x.name === "Birds of Paradise");
+  assert.deepEqual(plain(birds.expansions), BIRDS_SETS);
+  assert.equal(birds.specific, false);
+  assert.equal(birds.productId, IDS.birds);
+});
+
+test("wants list, this printing, several expansions: the lowest trend of the chosen sets", async () => {
+  // Scryfall words one set differently ("Foundations Commander"), and Ravnica has two versions.
+  const { w, fetch } = multiPage({ trendSource: "printing" }, [
+    setPrint("Eighth Edition", 8),
+    setPrint("Ravnica: City of Guilds", 7),
+    setPrint("Ravnica: City of Guilds", 3.5),
+    setPrint("Foundations Commander", 4),
+    setPrint("Magic 2010", 1), // not chosen: doesn't count
+  ]);
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "⚠️ ▲ 2,50 € / Trend 3,50 €");
+  assert.equal(noteOf(w, "Birds"), "(Trend from: Ravnica: City of Guilds, lowest of 3 sets)");
+  assert.equal(rowOf(w, "Birds").querySelector("td.name .cmc-name-note").title, "");
+  // The thumbnail only finds the card; then one search for its printings.
+  assert.ok(fetch.calls.includes(`/cards/cardmarket/${IDS.birds}`));
+  assert.equal(fetch.calls.filter((c) => c.includes(`oracleid:o${IDS.birds}`)).length, 1);
+  // "Any" wants still get no trend and aren't looked up.
+  assert.equal(noteOf(w, "Athreos"), "No trend: no printing chosen (Expansion: Any)");
+  assert.ok(!fetch.calls.includes(`/cards/cardmarket/${IDS.athreos}`));
+  assert.ok(text(w.document.querySelector(".cmc-overview")).includes("Priced 2 of 6 wants"));
+});
+
+test("wants list, several expansions: missing sets are counted, and hovering names them", async () => {
+  const { w } = multiPage({ trendSource: "printing" }, [
+    setPrint("Eighth Edition", 8),
+    setPrint("Ravnica: City of Guilds", null), // no trend
+  ]);
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "▼ 2,00 € / Trend 8,00 €");
+  assert.equal(noteOf(w, "Birds"), "(Trend from: Eighth Edition, 2 of 3 not found)");
+  assert.equal(rowOf(w, "Birds").querySelector("td.name .cmc-name-note").title,
+    "Not found: Commander: Foundations\nNo trend: Ravnica: City of Guilds");
+});
+
+test("wants list, several expansions, Foil: Yes: the foil trends of the chosen sets", async () => {
+  const { w } = multiPage({ trendSource: "printing" }, [
+    setPrint("Eighth Edition", 2, 20),
+    setPrint("Ravnica: City of Guilds", 1, null), // no foil trend
+    setPrint("Commander: Foundations", 3, 12),
+  ], true);
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "▼ 6,00 € / Trend 12,00 €");
+  assert.equal(noteOf(w, "Birds"), "(Trend from: Commander: Foundations, foil, 1 of 3 not found)");
+  assert.equal(rowOf(w, "Birds").querySelector("td.name .cmc-name-note").title, "No foil trend: Ravnica: City of Guilds");
+});
+
+test("wants list, several expansions: none priced -> no trend, listed as couldn't be priced", async () => {
+  const { w } = multiPage({ trendSource: "printing" }, [setPrint("Magic 2010", 1)]);
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "no trend");
+  assert.equal(noteOf(w, "Birds"), "No trend in the 3 chosen sets");
+  assert.equal(rowOf(w, "Birds").querySelector("td.name .cmc-name-note").title, `Chosen: ${BIRDS_SETS.join(", ")}`);
+  assert.ok(text(w.document.querySelector(".cmc-overview")).includes("Birds of Paradise: no trend in the 3 chosen sets"));
+});
+
+test("wants list, several expansions, cheapest EN: unchanged, the cheapest of all English printings", async () => {
+  const { w } = multiPage({}, [setPrint("Eighth Edition", 8), setPrint("Magic 2010", 1)]);
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "⚠️ ▲ 5,00 € / Trend 1,00 €");
+  assert.equal(noteOf(w, "Birds"), "(Trend from: Magic 2010)");
+});
+
+test("set names match whatever the case, punctuation, accents or word order", () => {
+  const { setKey } = loadPage("<body></body>", WANTS_SCRIPTS, null).CMC;
+  assert.equal(setKey("Commander: Foundations"), setKey("Foundations Commander"));
+  assert.equal(setKey("Ravnica: City of Guilds"), setKey("ravnica city of guilds"));
+  assert.equal(setKey("Duel Decks: Elves vs. Goblins"), setKey("Duel Decks Elves vs Goblins"));
+  assert.notEqual(setKey("Eighth Edition"), setKey("Ninth Edition"));
+});

@@ -143,6 +143,20 @@
     return ex ? `${[...ex.types].sort().join(",")}|${[...ex.sets].sort().join(",")}` : "|";
   }
 
+  /** Every English paper printing of a card (Scryfall card objects, not cached). @param {string} oracleId @returns {Promise<any[]>} */
+  async function fetchEnglishPrints(oracleId) {
+    const q = `oracleid:${oracleId} lang:en game:paper`;
+    let url = `${API}/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released&dir=asc`;
+    const prints = [];
+    for (let page = 0; url && page < 10; page++) {
+      const data = await queuedFetchJson(url);
+      if (!data) break;
+      prints.push(...(data.data || []));
+      url = data.has_more ? data.next_page : null;
+    }
+    return prints;
+  }
+
   /**
    * Cheapest English paper printing, skipping the printings in `exclude`. The cache entry
    * remembers which sets were skipped (`sig`): after the user changes the selection it no
@@ -157,15 +171,7 @@
     const cached = await cacheGet(key);
     if (cached && cached.sig === sig) return cached.v;
 
-    const q = `oracleid:${oracleId} lang:en game:paper`;
-    let url = `${API}/cards/search?q=${encodeURIComponent(q)}&unique=prints&order=released&dir=asc`;
-    const prints = [];
-    for (let page = 0; url && page < 10; page++) {
-      const data = await queuedFetchJson(url);
-      if (!data) break;
-      prints.push(...(data.data || []));
-      url = data.has_more ? data.next_page : null;
-    }
+    const prints = await fetchEnglishPrints(oracleId);
 
     /** @param {any} p */
     const isExcluded = (p) => isSkipped(p.set_type, p.set, exclude);
@@ -203,14 +209,68 @@
   }
 
   /**
-   * The set part of a note, e.g. "M10", "M10, foil", "M10, 2 cheaper filtered" or
-   * "WC97, excluded set" (every printing was in a skipped set).
-   * @param {Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback">} p
+   * A set name as a comparable key: Cardmarket and Scryfall sometimes word a set differently
+   * ("Commander: Foundations" vs "Foundations Commander"), so case, accents, punctuation and
+   * word order are ignored. @param {string} name
+   */
+  function setKey(name) {
+    return String(name).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .replace(/&/g, " and ").split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+  }
+
+  /**
+   * "This printing" for a want with several chosen expansions (Cardmarket only names them, no
+   * product ids): the card's English printings are matched by set name, each set counts with
+   * its cheapest version, and the lowest of the sets wins (owner's choice). Sets without a
+   * match, or without a trend for the finish, go in `missingSets`. The printings are cached
+   * (cmc:prints:), so another choice of sets for the same card needs no new call.
+   * @param {string} oracleId @param {string[]} sets Cardmarket expansion names @param {boolean} foil
+   * @returns {Promise<Omit<TrendInfo, "url"> | null>} null when none of the sets has a trend
+   */
+  async function lowestOfSets(oracleId, sets, foil) {
+    const key = `cmc:prints:${oracleId}`;
+    /** @type {PrintingInfo[] | undefined} */
+    let prints = await cacheGet(key);
+    if (!prints) {
+      prints = (await fetchEnglishPrints(oracleId)).map(printingInfo);
+      await cacheSet(key, prints);
+    }
+    /** @type {Omit<TrendInfo, "url"> | null} */
+    let best = null;
+    /** @type {MissingSet[]} */
+    const missingSets = [];
+    let matched = 0;
+    for (const set of sets) {
+      const k = setKey(set);
+      const inSet = prints.filter((p) => setKey(p.set) === k);
+      matched += inSet.length;
+      /** @type {Omit<TrendInfo, "url"> | null} */
+      let cheapest = null; // the cheapest version in this set (regular, borderless, …)
+      for (const p of inSet) {
+        const t = printingTrend(p, foil);
+        if (t && (!cheapest || t.trend < cheapest.trend)) cheapest = t;
+      }
+      if (!cheapest) missingSets.push({ set, why: inSet.length ? "no trend" : "not found" });
+      else if (!best || cheapest.trend < best.trend) best = cheapest;
+    }
+    if (!best) return null;
+    return Object.assign(best, { printings: matched, chosenSets: sets.length, missingSets });
+  }
+
+  /**
+   * The set part of a note, e.g. "M10", "M10, foil", "M10, 2 cheaper filtered",
+   * "WC97, excluded set" (every printing was in a skipped set), or for a want with several
+   * chosen expansions "8ED, lowest of 3 sets" / "8ED, 1 of 3 not found".
+   * @param {Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets">} p
    */
   function trendSetText(p) {
     let t = p.set + (p.foilOnly ? ", foil" : "");
     if (p.excludedFallback) t += ", excluded set";
     else if (p.skipped) t += `, ${p.skipped} cheaper filtered`;
+    const n = p.chosenSets || 0;
+    const missing = p.missingSets ? p.missingSets.length : 0;
+    if (missing) t += `, ${missing} of ${n} not found`;
+    else if (n > 1) t += `, lowest of ${n} sets`;
     return t;
   }
 
@@ -281,7 +341,8 @@
    * Main entry: the trend to compare a card with.
    * "cheapestEnglish" (default): product id (or name) -> card -> cheapest English printing.
    * "printing": product id -> that printing. Without a product id the printing is unknown,
-   * so there is no trend (and no API call).
+   * so there is no trend (and no API call). With `opts.sets` (a want with several chosen
+   * expansions): the lowest trend of those sets.
    * @param {string | null} productId @param {string} fallbackName @param {LookupOptions} [opts]
    * @returns {Promise<TrendInfo | null>}
    */
@@ -291,7 +352,12 @@
     await cleanupBeforeFirstLookup();
     /** @type {Omit<TrendInfo, "url"> | null} */
     let found = null;
-    if (source === "printing") {
+    if (source === "printing" && opts.sets && opts.sets.length) {
+      // Several chosen expansions: the product id (or name) only finds the card.
+      const card = await cardForProduct(productId, fallbackName);
+      const best = card && card.oracleId ? await lowestOfSets(card.oracleId, opts.sets, !!opts.foil) : null;
+      found = best ? Object.assign(best, { name: card ? card.name : fallbackName }) : null;
+    } else if (source === "printing") {
       const info = productId ? await printingForProduct(productId) : null;
       found = info ? printingTrend(info, !!opts.foil) : null;
     } else {
@@ -315,5 +381,5 @@
     return Object.assign({}, found, { source, url: cardmarketSearchUrl(found.name || fallbackName) });
   }
 
-  root.CMC = Object.assign(root.CMC || {}, { lookup, clearCache, cleanupCache, trendSetText });
+  root.CMC = Object.assign(root.CMC || {}, { lookup, clearCache, cleanupCache, trendSetText, setKey });
 })(typeof globalThis !== "undefined" ? globalThis : window);

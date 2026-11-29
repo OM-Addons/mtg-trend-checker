@@ -10,6 +10,7 @@ These HTML files stand in for Cardmarket pages in the tests.
 | `real-offers-foil.html` | Seller offers, 20 offers, 8 foil | **real** (saved 2026-11-22, anonymised) | `trend-source.test.js` |
 | `real-wizard.html` | `/Magic/Wants/ShoppingWizard/Results/…`, 15 sellers, 28 cards, 2 foil | **real** (saved 2026-11-22, anonymised) | `wizard.test.js` |
 | `real-wants.html` | `/Magic/Wants/<list>`, 7 wants: 2 with a chosen expansion, 5 "Any", 1 Foil: Yes, 2 without max price | **real** (saved 2026-11-29, anonymised) | `wants.test.js` |
+| `real-wants-multi.html` | `/Magic/Wants/<list>`, 6 wants: Birds of Paradise with 3 chosen expansions, 1 with one chosen, 4 "Any" | **real** (saved 2026-11-29, anonymised) | `wants.test.js` |
 | `cart.html` | `/Magic/ShoppingCart` with 3 sellers | hand-made | `cart.test.js` |
 | `offers-list.html` | Seller offers, edge cases | hand-made | `offers.test.js` |
 | `offers-table.html` | Seller offers as `<tr>` rows: robustness test, not a real Cardmarket layout | hand-made | `offers.test.js` |
