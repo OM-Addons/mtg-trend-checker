@@ -89,20 +89,30 @@ test("wants list: a max price under the trend is ▼ but not green (a low max pr
   assert.equal(rowOf(w, "Athreos").querySelectorAll(".cmc-under").length, 0);
 });
 
-test("wants list, this printing: chosen expansions get their printing's trend, 'Any' gets none and no API call", async () => {
-  const { w, fetch } = wantsPage({ trendSource: "printing" });
+test("wants list, this printing: chosen expansions get their printing's trend, 'Any' the cheapest EN, said in the note", async () => {
+  const { w } = wantsPage({ trendSource: "printing" });
   await w.CMC.runWants();
   assert.equal(priceOf(w, "Athreos"), "⚠️ ▲ 2,00 € / Trend 5,00 €");
   assert.equal(priceOf(w, "Lotho"), "⚠️ ▲ 2,00 € / Trend 5,00 €");
   assert.equal(noteOf(w, "Lotho"), `(Trend from: Set ${IDS.lotho})`);
+  // Expansion "Any": no printing to price, so the cheapest English printing (4 in Cheap Set).
+  assert.equal(priceOf(w, "Birds"), "⚠️ ▲ 2,00 € / Trend 4,00 €");
   for (const name of ["Birds", "Bleachbone", "Godless", "Malakir", "Warren"]) {
-    assert.equal(priceOf(w, name), "no trend", name);
-    assert.equal(noteOf(w, name), "No trend: no printing chosen (Expansion: Any)", name);
+    assert.equal(noteOf(w, name), "(Trend from: Cheap Set, no printing chosen: lowest EN)", name);
   }
-  assert.deepEqual(fetch.calls.sort(), [`/cards/cardmarket/${IDS.athreos}`, `/cards/cardmarket/${IDS.lotho}`].sort());
+  // Godless Shrine is Foil: Yes, but cheapest EN has no foil trend: the normal one, as on Cheapest EN.
+  assert.equal(priceOf(w, "Godless"), "Trend 4,00 €");
   const box = text(w.document.querySelector(".cmc-overview"));
-  assert.ok(box.includes("Priced 2 of 7 wants"), box);
-  assert.ok(box.includes("Birds of Paradise: no printing chosen"), box);
+  assert.ok(box.includes("Priced 7 of 7 wants"), box);
+  assert.ok(!box.includes("Couldn't be priced"), box);
+});
+
+test("wants list, this printing, 'Any' without any English trend: no trend, listed as couldn't be priced", async () => {
+  const { w } = wantsPage({ trendSource: "printing" }, scryfall({}, { [`o${IDS.birds}`]: [] }));
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Birds"), "no trend");
+  assert.equal(noteOf(w, "Birds"), "No English trend price found");
+  assert.ok(text(w.document.querySelector(".cmc-overview")).includes("Birds of Paradise: no English trend found"));
 });
 
 test("wants list, this printing: Foil: Yes uses the foil trend, without fallback", async () => {
@@ -169,8 +179,8 @@ test("wants list: the trend source switch is the shared setting and re-checks th
   btn.click();
   for (let i = 0; i < 50 && !(browser.storage.local.data.settings && browser.storage.local.data.settings.trendSource === "printing"); i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(browser.storage.local.data.settings.trendSource, "printing");
-  for (let i = 0; i < 100 && priceOf(w, "Birds") !== "no trend"; i++) await new Promise((r) => setTimeout(r, 5));
-  assert.equal(priceOf(w, "Birds"), "no trend");
+  for (let i = 0; i < 100 && priceOf(w, "Athreos") !== "⚠️ ▲ 2,00 € / Trend 5,00 €"; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(priceOf(w, "Athreos"), "⚠️ ▲ 2,00 € / Trend 5,00 €");
 });
 
 test("wants list: unknown card -> no trend, listed as couldn't be priced", async () => {
@@ -233,10 +243,9 @@ test("wants list, this printing, several expansions: the lowest trend of the cho
   // The thumbnail only finds the card; then one search for its printings.
   assert.ok(fetch.calls.includes(`/cards/cardmarket/${IDS.birds}`));
   assert.equal(fetch.calls.filter((c) => c.includes(`oracleid:o${IDS.birds}`)).length, 1);
-  // "Any" wants still get no trend and aren't looked up.
-  assert.equal(noteOf(w, "Athreos"), "No trend: no printing chosen (Expansion: Any)");
-  assert.ok(!fetch.calls.includes(`/cards/cardmarket/${IDS.athreos}`));
-  assert.ok(text(w.document.querySelector(".cmc-overview")).includes("Priced 2 of 6 wants"));
+  // "Any" wants get the cheapest English printing.
+  assert.equal(noteOf(w, "Athreos"), "(Trend from: Cheap Set, no printing chosen: lowest EN)");
+  assert.ok(text(w.document.querySelector(".cmc-overview")).includes("Priced 6 of 6 wants"));
 });
 
 test("wants list, several expansions: missing sets are counted, and hovering names them", async () => {

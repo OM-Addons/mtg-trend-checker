@@ -260,8 +260,9 @@
   /**
    * The set part of a note, e.g. "M10", "M10, foil", "M10, 2 cheaper filtered",
    * "WC97, excluded set" (every printing was in a skipped set), or for a want with several
-   * chosen expansions "8ED, lowest of 3 sets" / "8ED, 1 of 3 not found".
-   * @param {Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets">} p
+   * chosen expansions "8ED, lowest of 3 sets" / "8ED, 1 of 3 not found", or for a want with
+   * Expansion "Any" priced by "This printing" "M10, no printing chosen: lowest EN".
+   * @param {Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets" | "noPrintingChosen">} p
    */
   function trendSetText(p) {
     let t = p.set + (p.foilOnly ? ", foil" : "");
@@ -271,6 +272,7 @@
     const missing = p.missingSets ? p.missingSets.length : 0;
     if (missing) t += `, ${missing} of ${n} not found`;
     else if (n > 1) t += `, lowest of ${n} sets`;
+    if (p.noPrintingChosen) t += ", no printing chosen: lowest EN";
     return t;
   }
 

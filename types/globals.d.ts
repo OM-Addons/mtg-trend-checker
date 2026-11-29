@@ -95,6 +95,8 @@ interface TrendInfo {
   chosenSets?: number;
   /** This printing, several chosen expansions: the ones without a trend (listed on hover). */
   missingSets?: MissingSet[];
+  /** "This printing" on a want with Expansion "Any": this is the cheapest English printing instead (said in the note). */
+  noPrintingChosen?: boolean;
 }
 
 /** A chosen expansion of a want that couldn't be priced: no such printing, or no trend for the finish. */
@@ -213,7 +215,7 @@ interface CMCNamespace {
   lookup(productId: string | null, fallbackName: string, opts?: LookupOptions): Promise<TrendInfo | null>;
   clearCache(): Promise<void>;
   cleanupCache(now?: number): Promise<number>;
-  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets">): string;
+  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets" | "noPrintingChosen">): string;
   setKey(name: string): string;
   // settings.js
   DEFAULTS: Settings;

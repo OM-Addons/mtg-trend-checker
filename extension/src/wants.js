@@ -2,9 +2,10 @@
 /* A wants list (/Magic/Wants/<list id>): the trend of every want, next to your max price
  * ("Buy Price"), with the same notes as the cart (verdict.js) and the trend source switch.
  *  - "Cheapest EN": the cheapest English printing, also for wants with Expansion "Any".
- *  - "This printing": only for wants with a chosen expansion (foil trend for Foil: Yes). A want
- *    with Expansion "Any" has no printing, so no trend and no API call (owner's decision).
- *    With several chosen expansions: the lowest trend of those sets, found by set name.
+ *  - "This printing": the chosen expansion's trend (foil trend for Foil: Yes). With several
+ *    chosen expansions: the lowest trend of those sets, found by set name. A want with
+ *    Expansion "Any" has no printing: it falls back to the cheapest English printing, and the
+ *    note says so (owner's decision, same as a want's edit page).
  * Every want is looked up, whatever its max price or languages (owner's choice). The overview
  * box has the controls and diagnostics only, no totals (owner's choice). */
 (function (root) {
@@ -129,8 +130,8 @@
   }
 
   /**
-   * "no trend" at the max price and why under the name, e.g. "This printing" with Expansion
-   * "Any" (nothing to price, no API call). @param {Want} w @param {string} why @param {string} [hover]
+   * "no trend" at the max price and why under the name (none of the chosen sets has a trend).
+   * @param {Want} w @param {string} why @param {string} [hover]
    */
   function noTrendNote(w, why, hover) {
     w.nameCell.classList.add("cmc-name-cell");
@@ -208,29 +209,31 @@
       for (const w of wants) {
         if (again) return; // settings changed mid-check: finally{} starts a fresh run
         const sets = byPrinting && bySets(w) ? w.expansions : undefined;
-        if (byPrinting && !w.specific && !sets) { failed.push({ w, reason: "no printing chosen" }); done.push({ w, p: null }); continue; }
-        if (byPrinting && !sets && !w.productId) { failed.push({ w, reason: "printing unknown (no product ID)" }); done.push({ w, p: null }); continue; }
+        // "This printing" with Expansion "Any": no printing to price, so the cheapest English one.
+        const fallback = byPrinting && !w.specific && !sets;
+        if (byPrinting && !fallback && !sets && !w.productId) { failed.push({ w, reason: "printing unknown (no product ID)" }); done.push({ w, p: null }); continue; }
         /** @type {TrendInfo | null} */
         let p = null;
         try {
-          p = await lookup(w.productId, w.name, { source, foil: w.foil, exclude: exclusionOf(settings), anyPrinting: !w.specific, sets });
+          p = await lookup(w.productId, w.name, { source: fallback ? "cheapestEnglish" : source, foil: w.foil, exclude: exclusionOf(settings), anyPrinting: !w.specific, sets });
+          if (p && fallback) p.noPrintingChosen = true;
         } catch (e) {
           console.warn("[CMC] lookup failed", w.name, e);
           failed.push({ w, reason: "lookup error, try Refresh" });
           continue;
         }
-        if (!p) failed.push({ w, reason: !byPrinting ? "no English trend found" : sets ? `no trend in ${chosenSets(w)}` : w.foil ? "no foil trend for this printing" : "no trend for this printing" });
+        if (!p) failed.push({ w, reason: !byPrinting || fallback ? "no English trend found" : sets ? `no trend in ${chosenSets(w)}` : w.foil ? "no foil trend for this printing" : "no trend for this printing" });
         done.push({ w, p });
       }
 
       removeMarks();
       for (const { w, p } of done) {
         const sets = byPrinting && bySets(w);
-        if (byPrinting && !w.specific && !sets) noTrendNote(w, "No trend: no printing chosen (Expansion: Any)");
-        else if (sets && !p) noTrendNote(w, `No trend in ${chosenSets(w)}`, `Chosen: ${w.expansions.join(", ")}`);
+        if (sets && !p) noTrendNote(w, `No trend in ${chosenSets(w)}`, `Chosen: ${w.expansions.join(", ")}`);
         // Your max price vs trend, like the cart's price vs trend, but never green: a low max price is no bargain.
         else {
-          annotateArticle(w, p || undefined, source, w.nameCell, w.priceCell, { green: false });
+          const fallback = byPrinting && !w.specific && !sets;
+          annotateArticle(w, p || undefined, fallback ? "cheapestEnglish" : source, w.nameCell, w.priceCell, { green: false });
           if (p) warnIfOver(w, p.trend);
           // "1 of 3 not found": hovering says which (owner's wish).
           const note = w.nameCell.querySelector(".cmc-name-note");
