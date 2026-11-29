@@ -46,7 +46,7 @@ The same check on the results of Cardmarket's shopping wizard (`cardmarket.com/<
 ## Wants lists
 
 On one of your wants lists (`cardmarket.com/<lang>/Magic/Wants/<list>`) every want gets its trend, so you can see if your max price makes sense:
-- In the **Buy Price** column, under your max price: how far it is under or over the trend (e.g. "▲ 3,00 €", "▼ 2,00 €", "=") and the trend itself ("Trend 4,00 €"), as in the cart. Wants without a max price show only the trend. A max price under the trend is not green: it's no bargain, the want just may not be filled.
+- In the **Buy Price** column, under your max price: how far it is under or over the trend (e.g. "▲ 3,00 €", "▼ 2,00 €", "=") and the trend itself ("Trend 4,00 €"), as in the cart. If your max price is above the trend, a ⚠️ goes in front of the difference ("⚠️ ▲ 3,00 €"). Wants without a max price show only the trend. A max price under the trend is not green: it's no bargain, the want just may not be filled.
 - Under the card name: "(Trend from: <set>)", and "⚠️ <set> (filtered set)" if the expansion you chose is one "Cheapest EN" skips.
 - **Cheapest EN** works for every want, also with Expansion "Any". **This printing** only works for wants with a chosen expansion (the foil trend if the want is Foil: Yes); wants with Expansion "Any" show "no trend" and aren't looked up.
 - Every want is looked up, whatever its max price or languages.
