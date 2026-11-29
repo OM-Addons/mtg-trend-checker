@@ -5,7 +5,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM } = require("jsdom");
-const { fixture, loadPage, fakeBrowser, fakeScryfall, print, text, CART_SCRIPTS, OFFER_SCRIPTS, WIZARD_SCRIPTS } = require("./helpers");
+const WANTS_URL = "https://www.cardmarket.com/en/Magic/Wants/123";
+const WANT_EDIT_URL = "https://www.cardmarket.com/en/Magic/Wants/123/6a590f6cb5828";
+const { fixture, loadPage, fakeBrowser, fakeScryfall, print, printing, text, CART_SCRIPTS, OFFER_SCRIPTS, WIZARD_SCRIPTS, WANTS_SCRIPTS } = require("./helpers");
 
 /** Waits until `fn()` is truthy (the click handlers save and re-check asynchronously). */
 async function until(fn, ms = 10000) {
@@ -118,7 +120,7 @@ test("saving the settings page keeps the add-on off", async () => {
 test("test script lists mirror the manifest's content scripts", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "extension", "manifest.json"), "utf8"));
   const lists = manifest.content_scripts.map((c) => c.js.map((f) => f.replace(/^src\//, "")));
-  assert.deepEqual(lists, [CART_SCRIPTS, OFFER_SCRIPTS, WIZARD_SCRIPTS]);
+  assert.deepEqual(lists, [CART_SCRIPTS, OFFER_SCRIPTS, WIZARD_SCRIPTS, WANTS_SCRIPTS]);
 });
 
 // Every overview box has a Settings button (owner's wish, also for pages added later).
@@ -136,6 +138,8 @@ for (const [page, open] of [
     await w.CMC.runWizard();
     return { w, browser };
   }],
+  ["wants list", async () => { const p = wantsPage(); await p.w.CMC.runWants(); return p; }],
+  ["want edit page", async () => { const p = wantEditPage(); await p.w.CMC.runWantEdit(); return p; }],
 ]) {
   test(`${page}: the overview box has a Settings button that opens the settings page`, async () => {
     const { w, browser } = await open();
@@ -158,11 +162,30 @@ function wizardPage(settings) {
   return { w: loadPage(fixture("real-wizard.html"), WIZARD_SCRIPTS, fetch, { browser }), fetch, browser };
 }
 
+/** A wants list where every want is the same card with a trend. */
+function wantsPage(settings) {
+  const parsed = loadPage(fixture("real-wants.html"), WANTS_SCRIPTS, null);
+  const ids = parsed.CMC.parseWants(parsed.document).map((x) => x.productId);
+  const fetch = fakeScryfall({ byProductId: Object.fromEntries(ids.map((id) => [id, "x"])), prints: { x: [print(1, "S")] } });
+  const browser = fakeBrowser(settings ? { settings } : {});
+  return { w: loadPage(fixture("real-wants.html"), WANTS_SCRIPTS, fetch, { browser, url: WANTS_URL }), fetch, browser };
+}
+
+/** A want's edit page whose printings all have a trend. */
+function wantEditPage(settings) {
+  const ids = ["440293", "422666", "266627"];
+  const fetch = fakeScryfall({ byProductId: Object.fromEntries(ids.map((id) => [id, printing("x", 2, 3)])), prints: { x: [print(1, "S")] } });
+  const browser = fakeBrowser(settings ? { settings } : {});
+  return { w: loadPage(fixture("real-want-edit.html"), WANTS_SCRIPTS, fetch, { browser, url: WANT_EDIT_URL }), fetch, browser };
+}
+
 const PAGES = [
   // page, open, title, summary while minimized
   ["seller page", sellerPage, (w) => w.CMC.runOffers(), "Under-trend deals", /^🔥 \d+ deals?$/],
   ["cart", cartPage, (w) => w.CMC.run(), "MTG cart check", /^✅ \d+ · ❌ \d+ · ⚠️ \d+$/],
   ["wizard", wizardPage, (w) => w.CMC.runWizard(), "MTG wizard check", /^✅ \d+ · ❌ \d+ · ⚠️ \d+$/],
+  ["wants list", wantsPage, (w) => w.CMC.runWants(), "Wants", /^\d+ priced$/],
+  ["want edit page", wantEditPage, (w) => w.CMC.runWantEdit(), "Want", /^Trend € \d+,\d\d$/],
 ];
 
 const box = (w) => w.document.querySelector(".cmc-overview");

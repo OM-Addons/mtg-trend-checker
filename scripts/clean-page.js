@@ -6,13 +6,16 @@
  *   node scripts/clean-page.js cart   incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   node scripts/clean-page.js offers incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   node scripts/clean-page.js wizard incoming-pages/<saved>.htm test/fixtures/<name>.html
+ *   node scripts/clean-page.js wants  incoming-pages/<saved>.htm test/fixtures/<name>.html
+ *   node scripts/clean-page.js wantedit incoming-pages/<saved>.htm test/fixtures/<name>.html
  *   options: --forbid "text1,text2"   extra strings that must not appear in the output
  *            --debug                  on failure, show where leaks are (leaked text masked)
  *
  * Allowlist approach: only the parts the parsers read are kept (the cart's
- * .shipment-block sections, the seller page's offer table, or the shopping wizard's
- * Results Summary and seller blocks). Scripts, forms,
- * inputs and tokens are removed, usernames become Seller1, Seller2, …, and
+ * .shipment-block sections, the seller page's offer table, the shopping wizard's
+ * Results Summary and seller blocks, a wants list's desktop table, or the title and form
+ * of a want's edit page). Scripts, forms, inputs and tokens are removed (the edit page
+ * keeps its visible fields, which the add-on reads, but loses the hidden ones), usernames become Seller1, Seller2, …, and
  * numeric IDs that identify the account (wants lists, shipments, sellers) are
  * dropped. Finally the output is checked against strings taken from the
  * original page (account name, shipping address, tokens, usernames) plus
@@ -37,8 +40,8 @@ if (debug) args.splice(debugIdx, 1);
 const forbidIdx = args.indexOf("--forbid");
 const extraForbidden = forbidIdx >= 0 ? (args.splice(forbidIdx, 2)[1] || "").split(",").map((s) => s.trim()).filter(Boolean) : [];
 const [kind, input, output] = args;
-if (!["cart", "offers", "wizard"].includes(kind) || !input || !output) {
-  fail("usage: node scripts/clean-page.js <cart|offers|wizard> <saved page> <fixture> [--forbid \"a,b\"]");
+if (!["cart", "offers", "wizard", "wants", "wantedit"].includes(kind) || !input || !output) {
+  fail("usage: node scripts/clean-page.js <cart|offers|wizard|wants|wantedit> <saved page> <fixture> [--forbid \"a,b\"]");
 }
 
 const original = fs.readFileSync(input, "utf8");
@@ -57,6 +60,8 @@ const addressLines = [...doc.querySelectorAll("#ShippingAddress *")]
 for (const t of addressLines) forbidden.add(t);
 for (const m of original.matchAll(/[0-9a-f]{40,}/g)) forbidden.add(m[0]); // __cmtkn / csrf tokens
 // Shopping wizard: the calculation id (also in the page URL) identifies the user's wants list run.
+// A want's edit page: the want id (in the URL and a hidden field) points into the account's list.
+for (const m of original.matchAll(/\/Wants\/\d+\/([0-9a-f]{16,})|name="_id" value="([^"]+)"/g)) forbidden.add(m[1] || m[2]);
 for (const m of original.matchAll(/name="idCalculation" value="([^"]+)"|ShoppingWizard\/Results\/([\w-]+)/g)) forbidden.add(m[1] || m[2]);
 // The user's own country, from tooltips like "delivery time from Spain to <country>" and
 // "tracked shipping to <country>". Replaced by "[country]" everywhere (also where it is a seller's).
@@ -79,7 +84,7 @@ for (const name of aliases.keys()) forbidden.add(name);
 // Account-specific numeric IDs: sellers in this cart, shipments, wants lists. Replaced by 0.
 /** @type {Set<string>} */
 const accountIds = new Set();
-const ID_RE = /\bid="?seller(\d+)|name="idSeller" value="(\d+)|idShipment(?:=|" value=")(\d+)|name="idShipment" value="(\d+)|idWantslist=(\d+)/g;
+const ID_RE = /\bid="?seller(\d+)|name="idSeller" value="(\d+)|idShipment(?:=|" value=")(\d+)|name="idShipment" value="(\d+)|idWantslist=(\d+)|\/Wants\/(\d+)|name="idWantsList" value="(\d+)/g;
 for (const m of original.matchAll(ID_RE)) {
   const id = m.slice(1).find(Boolean);
   if (id) accountIds.add(id);
@@ -98,6 +103,17 @@ if (kind === "cart") {
   if (!summary || !firstBlock) fail("no #ShoppingWizardResult / .detailed-result-card found: is this a shopping wizard results page?");
   // The seller blocks sit in one .row of columns; keep that row so the layout stays as on the site.
   keep = [summary, /** @type {Element} */ (firstBlock.closest(".row") || firstBlock.parentElement)];
+} else if (kind === "wants") {
+  // Only the desktop table: the list's name (page title) and the mobile copy aren't needed.
+  const table = doc.querySelector("table td.name")?.closest("table");
+  if (!table) fail("no wants table (td.name) found: is this a wants list page?");
+  keep = [table];
+} else if (kind === "wantedit") {
+  // The page title (card name) and the form: the add-on reads Expansion, Foil and Buy Price.
+  const form = doc.querySelector("form[action*='EditWant']");
+  if (!form) fail("no edit form found: is this a want's edit page?");
+  const h1 = doc.querySelector("h1");
+  keep = h1 ? [h1, form] : [form];
 } else {
   const table = doc.querySelector(".article-row")?.closest(".table, table, section");
   if (!table) fail("no offer rows (.article-row) found: is this a seller offers page?");
@@ -111,10 +127,19 @@ for (const el of keep) main.appendChild(out.importNode(el, true));
 
 // Remove active/sensitive elements.
 for (const el of main.querySelectorAll("script, style, link, meta, noscript, iframe, object, embed, template")) el.remove();
-for (const el of main.querySelectorAll("input, select, textarea, button")) el.remove();
+if (kind === "wantedit") for (const el of main.querySelectorAll("input[type=hidden], button")) el.remove();
+else for (const el of main.querySelectorAll("input, select, textarea, button")) el.remove();
 for (const form of main.querySelectorAll("form")) form.replaceWith(...form.childNodes);
 // Links to messages / order history of a user aren't needed.
 for (const a of main.querySelectorAll("a[href*='/Messages/'], a[href*='username=']")) a.remove();
+// Wants: the edit links and want ids point into the account's own lists.
+for (const a of main.querySelectorAll("a[href*='/Wants/']")) a.remove();
+for (const el of main.querySelectorAll("[data-id-want]")) el.removeAttribute("data-id-want");
+// The add-on may have been running when the page was saved: drop its notes and classes.
+for (const el of main.querySelectorAll("[data-cmc]")) el.remove();
+for (const el of main.querySelectorAll("[class*='cmc-']")) {
+  for (const c of [...el.classList]) if (c.startsWith("cmc-")) el.classList.remove(c);
+}
 
 // Longest first, so "Name Surname" is replaced before "Name".
 const usersLongestFirst = [...aliases].sort((a, b) => b[0].length - a[0].length);
@@ -163,7 +188,7 @@ const html = header + "<!doctype html>\n" + out.documentElement.outerHTML + "\n"
 
 const leaks = [...forbidden].filter((s) => s && html.includes(s));
 if (ID_SWEEP && new RegExp(ID_SWEEP.source).test(html)) leaks.push("<account id>");
-if (/\/Messages\/|username=|\/Account\/|idShipment=|__cmtkn/.test(html)) leaks.push("<account link or token>");
+if (/\/Messages\/|username=|\/Account\/|idShipment=|__cmtkn|name="_id"|idMetacard/.test(html)) leaks.push("<account link or token>");
 if (leaks.length) {
   if (debug) {
     // Show where each leak is, with the leaked text itself masked.

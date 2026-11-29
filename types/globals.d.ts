@@ -91,6 +91,18 @@ interface TrendInfo {
   filteredSet?: string;
   /** Cheapest EN: every priced printing was in a skipped set, so the cheapest of them is used anyway. */
   excludedFallback?: boolean;
+  /** This printing, a want with several chosen expansions: how many were chosen. */
+  chosenSets?: number;
+  /** This printing, several chosen expansions: the ones without a trend (listed on hover). */
+  missingSets?: MissingSet[];
+  /** "This printing" on a want with Expansion "Any": this is the cheapest English printing instead (said in the note). */
+  noPrintingChosen?: boolean;
+}
+
+/** A chosen expansion of a want that couldn't be priced: no such printing, or no trend for the finish. */
+interface MissingSet {
+  set: string;
+  why: "not found" | "no trend";
 }
 
 /** Printings "Cheapest English printing" skips: Scryfall set types and lowercase set codes. */
@@ -118,6 +130,44 @@ interface LookupOptions {
   foil?: boolean;
   /** Printings to skip (only used for source "cheapestEnglish"). */
   exclude?: Exclusion;
+  /** The product id only identifies the card, not a chosen printing (a want with Expansion "Any"):
+   * used to find the card, but no filtered-set warning (only used for source "cheapestEnglish"). */
+  anyPrinting?: boolean;
+  /** Cardmarket expansion names of a want with several chosen expansions: "printing" then uses
+   * the lowest trend of those sets, and the product id only finds the card. */
+  sets?: string[];
+  /** A want's edit page with several chosen printings (product id + Cardmarket expansion name):
+   * "printing" then uses the lowest trend of exactly those. */
+  printings?: { id: string; set: string }[];
+}
+
+/** One want on a wants list (/Magic/Wants/<list id>). */
+interface Want extends CartArticle {
+  /** The want names a specific expansion (link to /Products/Singles/…), not "Any". */
+  specific: boolean;
+  /** Names in the Expansion cell: [] for "Any". With several chosen the name links to /Cards/…
+   * like "Any", so `specific` is false. */
+  expansions: string[];
+  /** The "Buy Price" (max price) cell, also where the trend goes. */
+  priceCell: Element | null;
+  nameCell: Element;
+}
+
+/** A want's edit page (/Magic/Wants/<list id>/<want id>), read from its form as it is now. */
+interface WantEdit {
+  /** Card name from the page title (only a fallback: a product id finds the card). */
+  name: string;
+  /** Every printing in the Expansion field: Cardmarket product id and expansion name. */
+  printings: { id: string; set: string }[];
+  /** The chosen ones ([] = "Any"). */
+  chosen: { id: string; set: string }[];
+  /** Foil? is Yes. */
+  foil: boolean;
+  /** What's in the Buy Price field, null if empty. */
+  buyPrice: number | null;
+  /** The Buy Price input group: the notes go right under it. */
+  priceGroup: Element;
+  priceInput: HTMLInputElement;
 }
 
 /** One printing as cached from Scryfall's /cards/cardmarket/{id}. */
@@ -171,6 +221,8 @@ interface Settings {
   excludedCategories: string[];
   /** Lowercase Scryfall set codes whose printings "Cheapest English printing" skips. */
   excludedSets: string[];
+  /** A want's edit page: the "Recommended" buy price is this many % under the trend (whole number 0–99, default 25). */
+  recommendPct: number;
 }
 
 /** Everything the scripts put on the shared global object. */
@@ -185,7 +237,8 @@ interface CMCNamespace {
   lookup(productId: string | null, fallbackName: string, opts?: LookupOptions): Promise<TrendInfo | null>;
   clearCache(): Promise<void>;
   cleanupCache(now?: number): Promise<number>;
-  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback">): string;
+  trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets" | "noPrintingChosen">): string;
+  setKey(name: string): string;
   // settings.js
   DEFAULTS: Settings;
   MAX_BRACKETS: number;
@@ -202,6 +255,8 @@ interface CMCNamespace {
   ignoredBelow(s: Settings): number;
   rangeLabel(from: number, allFroms: number[]): string;
   fmtEuro(n: number | null | undefined): string;
+  validRecommendPct(v: unknown): boolean;
+  recommendedPrice(trend: number, pct: number): number;
   priceNote(price: number | null, trend: number, opts?: { pct?: string; green?: boolean; labelsFirst?: boolean }): HTMLElement;
   // onoff.js (every page with an overview box)
   setEnabled(enabled: boolean): Promise<void>;
@@ -219,7 +274,7 @@ interface CMCNamespace {
   priceKey(article: Pick<CartArticle, "productId" | "foil"> & { name?: string }, source: TrendSource): string;
   evaluate(shipment: Pick<Shipment, "total" | "articles">, prices: Map<string, Pick<TrendInfo, "trend">>, source?: TrendSource): ShipmentResult;
   lookupArticles(articles: CartArticle[], source: TrendSource, shouldStop: () => boolean, exclude?: Exclusion): Promise<Map<string, TrendInfo> | null>;
-  annotateArticle(a: CartArticle, p: TrendInfo | undefined, source: TrendSource, cell: Element, priceCell?: Element | null): void;
+  annotateArticle(a: CartArticle, p: TrendInfo | undefined, source: TrendSource, cell: Element, priceCell?: Element | null, opts?: { green?: boolean }): void;
   filteredSetNote(set: string): HTMLElement;
   countFiltered(articles: CartArticle[], prices: Map<string, TrendInfo>, source: TrendSource): number;
   filteredLine(n: number | undefined): HTMLElement | null;
@@ -236,6 +291,14 @@ interface CMCNamespace {
   // wizard.js (shopping wizard results)
   runWizard(): Promise<void>;
   parseWizard(doc: Document): WizardResult;
+  // wants.js (a wants list)
+  runWants(): Promise<void>;
+  parseWants(doc: Document): Want[];
+  isWantsListPage(path: string): boolean;
+  // wantedit.js (a want's edit page)
+  runWantEdit(): Promise<void>;
+  parseWantEdit(doc: Document): WantEdit | null;
+  isWantEditPage(path: string): boolean;
   // offers.js (seller pages)
   runOffers(): Promise<void>;
   parseOffers(doc: Document): Offer[];

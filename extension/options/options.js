@@ -6,7 +6,7 @@
   "use strict";
   const {
     MAX_BRACKETS, SET_CATEGORIES, defaults, getSettings, saveSettings, normalizeBrackets, validateBrackets,
-    normalizeSetCodes, exclusionOf, rangeLabel, fmtEuro,
+    normalizeSetCodes, exclusionOf, rangeLabel, fmtEuro, validRecommendPct,
   } = window.CMC;
 
   /** @type {Array<"englishOnly">} */
@@ -188,6 +188,9 @@
       /** @type {HTMLInputElement} */ (r).checked = /** @type {HTMLInputElement} */ (r).value === s.trendSource;
     });
     boolKeys.forEach((k) => ($(k).checked = !!s[k]));
+    $("recommendPct").value = String(s.recommendPct);
+    $("recommendPct").classList.remove("invalid");
+    $("pctError").textContent = "";
     categoryBoxes().forEach((b) => (b.checked = s.excludedCategories.includes(b.dataset.category || "")));
     picked.clear();
     s.excludedSets.forEach((code) => picked.add(code));
@@ -232,12 +235,19 @@
       if (err.field) /** @type {HTMLInputElement} */ (tbody.rows[err.index].querySelector(`.${err.field}`)).classList.add("invalid");
     } else showError("");
     const before = await getSettings();
+    // The recommended %: a whole number 0–99, else marked red and the stored one is kept.
+    const pctText = $("recommendPct").value.trim();
+    const pct = pctText === "" ? NaN : Number(pctText);
+    const pctOk = validRecommendPct(pct);
+    $("recommendPct").classList.toggle("invalid", !pctOk);
+    $("pctError").textContent = pctOk ? "" : "Use a whole number from 0 to 99. Not saved until this is fixed.";
     /** @type {Settings} */
     const s = {
       brackets: err ? before.brackets : normalizeBrackets(rows), dealMode: readMode(), trendSource: readSource(),
       englishOnly: $("englishOnly").checked, enabled: before.enabled, minimized: before.minimized,
       excludedCategories: categoryBoxes().filter((b) => b.checked).map((b) => b.dataset.category || ""),
       excludedSets: normalizeSetCodes([...picked]),
+      recommendPct: pctOk ? pct : before.recommendPct,
     };
     if (JSON.stringify(s) === JSON.stringify(before)) return;
     await saveSettings(s);
