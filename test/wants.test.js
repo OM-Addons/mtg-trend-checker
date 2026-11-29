@@ -71,8 +71,8 @@ test("wants list, cheapest EN: every want gets the cheapest trend, compared with
   const { w } = wantsPage();
   await w.CMC.runWants();
   // Max price 7 vs trend 4: ▲ 3 over. Same layout as the cart: label first.
-  assert.equal(priceOf(w, "Athreos"), "▲ 3,00 € / Trend 4,00 €");
-  assert.equal(priceOf(w, "Birds"), "▲ 2,00 € / Trend 4,00 €");
+  assert.equal(priceOf(w, "Athreos"), "⚠️ ▲ 3,00 € / Trend 4,00 €");
+  assert.equal(priceOf(w, "Birds"), "⚠️ ▲ 2,00 € / Trend 4,00 €");
   // No max price: only the trend.
   assert.equal(priceOf(w, "Godless"), "Trend 4,00 €");
   assert.equal(priceOf(w, "Warren"), "Trend 4,00 €");
@@ -92,8 +92,8 @@ test("wants list: a max price under the trend is ▼ but not green (a low max pr
 test("wants list, this printing: chosen expansions get their printing's trend, 'Any' gets none and no API call", async () => {
   const { w, fetch } = wantsPage({ trendSource: "printing" });
   await w.CMC.runWants();
-  assert.equal(priceOf(w, "Athreos"), "▲ 2,00 € / Trend 5,00 €");
-  assert.equal(priceOf(w, "Lotho"), "▲ 2,00 € / Trend 5,00 €");
+  assert.equal(priceOf(w, "Athreos"), "⚠️ ▲ 2,00 € / Trend 5,00 €");
+  assert.equal(priceOf(w, "Lotho"), "⚠️ ▲ 2,00 € / Trend 5,00 €");
   assert.equal(noteOf(w, "Lotho"), `(Trend from: Set ${IDS.lotho})`);
   for (const name of ["Birds", "Bleachbone", "Godless", "Malakir", "Warren"]) {
     assert.equal(priceOf(w, name), "no trend", name);
@@ -132,6 +132,17 @@ test("wants list: filtered-set warning only for a chosen printing, not for 'Any'
   assert.equal(noteOf(w, "Athreos"), "(Trend from: Cheap Set) | ⚠️ World Champs (filtered set)");
   assert.equal(noteOf(w, "Birds"), "(Trend from: Cheap Set)");
   assert.ok(text(w.document.querySelector(".cmc-overview")).includes("⚠️ 1 from filtered sets"));
+});
+
+test("wants list: ⚠️ left of the difference only when the max price is strictly above the trend", async () => {
+  const prints = { [`o${IDS.athreos}`]: [print(7, "Same")], [`o${IDS.birds}`]: [print(6.01, "Higher")], [`o${IDS.lotho}`]: [print(6.99, "Lower")] };
+  const { w } = wantsPage({}, scryfall({}, prints));
+  await w.CMC.runWants();
+  assert.equal(priceOf(w, "Athreos"), "= 0,00 € / Trend 7,00 €", "equal: no warning");
+  assert.equal(priceOf(w, "Birds"), "▼ 0,01 € / Trend 6,01 €", "under: no warning");
+  assert.equal(priceOf(w, "Lotho"), "⚠️ ▲ 0,01 € / Trend 6,99 €", "1 cent over: warning");
+  assert.equal(priceOf(w, "Godless"), "Trend 4,00 €", "no max price: no warning");
+  assert.equal(w.document.querySelectorAll(".cmc-over-warn").length, 3, "Lotho, Bleachbone, Malakir");
 });
 
 test("wants list: every want is looked up, also with a max price under €1 or no max price", async () => {

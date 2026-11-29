@@ -119,6 +119,20 @@
     if (w.priceCell) w.priceCell.appendChild(el("div", "cmc-note cmc-price-note cmc-muted", "no trend"));
   }
 
+  /**
+   * Max price above the trend (strictly, in whole cents): "⚠️" left of the difference,
+   * "⚠️ ▲ 3,00 €" (owner's wish: just the emoji). The ▲ already says "over" without colour.
+   * @param {Want} w @param {number} trend
+   */
+  function warnIfOver(w, trend) {
+    if (w.unitPrice == null || Math.round(w.unitPrice * 100) <= Math.round(trend * 100)) return;
+    const line = w.priceCell && w.priceCell.querySelector(".cmc-price-note .cmc-diff");
+    if (!line) return;
+    const warn = el("span", "cmc-over-warn", "⚠️");
+    warn.title = "Your max price is above the trend";
+    line.prepend(warn, " ");
+  }
+
   let running = false;
   let again = false; // set while running: stop the current check and start over
 
@@ -173,7 +187,10 @@
       for (const { w, p } of done) {
         if (byPrinting && !w.specific) noPrintingNote(w);
         // Your max price vs trend, like the cart's price vs trend, but never green: a low max price is no bargain.
-        else annotateArticle(w, p || undefined, source, w.nameCell, w.priceCell, { green: false });
+        else {
+          annotateArticle(w, p || undefined, source, w.nameCell, w.priceCell, { green: false });
+          if (p) warnIfOver(w, p.trend);
+        }
       }
       renderOverview({
         source, total: wants.length, failed,
