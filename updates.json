@@ -41,6 +41,11 @@
           "version": "2.3.0",
           "update_link": "https://github.com/OM-Addons/mtg-trend-checker/releases/download/v2.3.0/mtg-trend-checker-2.3.0.xpi",
           "update_hash": "sha256:175cac6160bf1bfa39bcac5c5dc993a4f449a7462bc8fbad34b51cebce81deee"
+        },
+        {
+          "version": "2.4.0",
+          "update_link": "https://github.com/OM-Addons/mtg-trend-checker/releases/download/v2.4.0/mtg-trend-checker-2.4.0.xpi",
+          "update_hash": "sha256:8e80a8d94ed4d5e450afadd5266cf92160e1efcea57ec777433287caac2e0269"
         }
       ]
     }
