@@ -124,6 +124,11 @@ for (const a of main.querySelectorAll("a[href*='/Messages/'], a[href*='username=
 // Wants: the edit links and want ids point into the account's own lists.
 for (const a of main.querySelectorAll("a[href*='/Wants/']")) a.remove();
 for (const el of main.querySelectorAll("[data-id-want]")) el.removeAttribute("data-id-want");
+// The add-on may have been running when the page was saved: drop its notes and classes.
+for (const el of main.querySelectorAll("[data-cmc]")) el.remove();
+for (const el of main.querySelectorAll("[class*='cmc-']")) {
+  for (const c of [...el.classList]) if (c.startsWith("cmc-")) el.classList.remove(c);
+}
 
 // Longest first, so "Name Surname" is replaced before "Name".
 const usersLongestFirst = [...aliases].sort((a, b) => b[0].length - a[0].length);
