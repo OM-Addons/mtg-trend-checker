@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## 2.5.0 - 2026-12-19
 - **See which sets were filtered:** hover over "(Trend from: M10, 2 cheaper filtered)" to see which skipped sets were cheaper, with their trend, e.g. "World Championship Decks 1997 (2): € 0,45" ("(2)": two of its printings were cheaper). Prices you looked up in the last day are fetched again once for this.
 
 ## 2.4.0 - 2026-11-29
