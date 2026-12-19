@@ -87,7 +87,7 @@ interface TrendInfo {
   source?: TrendSource;
   /** Cheapest EN: printings in skipped sets that were cheaper than `trend` (0 or missing: none). */
   skipped?: number;
-  /** Cheapest EN: the skipped sets behind `skipped`, each once with its cheapest trend, cheapest first (hover). */
+  /** Cheapest EN: the skipped sets behind `skipped`, each once with its cheapest trend and count, cheapest first (hover). */
   filteredSets?: FilteredSet[];
   /** Cheapest EN: the card's own printing is in a skipped set; its set name (for the ⚠️ warning). */
   filteredSet?: string;
@@ -104,7 +104,10 @@ interface TrendInfo {
 /** A skipped set with a printing cheaper than the trend used. */
 interface FilteredSet {
   set: string;
+  /** The cheapest of its cheaper printings. */
   trend: number;
+  /** How many of its printings were cheaper (shown as "(2)" when more than one). */
+  count: number;
 }
 
 /** A chosen expansion of a want that couldn't be priced: no such printing, or no trend for the finish. */

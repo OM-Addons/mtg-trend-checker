@@ -76,7 +76,7 @@ test("lookup: skipped printings don't count for the cheapest, only cheaper filte
   assert.equal(w.CMC.trendSetText(p), "Magic 2010, 2 cheaper filtered");
 });
 
-test("lookup: the cheaper filtered sets are kept for the hover, each set once at its cheapest, cheapest first", async () => {
+test("lookup: the cheaper filtered sets are kept for the hover, each set once at its cheapest with a count, cheapest first", async () => {
   const fetch = fakeScryfall({
     byProductId: { 1: "bolt" },
     prints: {
@@ -93,11 +93,12 @@ test("lookup: the cheaper filtered sets are kept for the hover, each set once at
   const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
   assert.equal(p.skipped, 3, "the count stays per printing");
   assert.deepEqual(plain(p.filteredSets), [
-    { set: "World Championship Decks 1997", trend: 0.45 },
-    { set: "Collectors' Edition", trend: 1.2 },
+    { set: "World Championship Decks 1997", trend: 0.45, count: 2 },
+    { set: "Collectors' Edition", trend: 1.2, count: 1 },
   ]);
+  assert.equal(p.filteredSets.reduce((n, f) => n + f.count, 0), p.skipped, "the counts add up to N");
   assert.equal(w.CMC.filteredSetsText(p).replace(/\s/g, " "),
-    "Cheaper in filtered sets: World Championship Decks 1997: € 0,45 Collectors' Edition: € 1,20");
+    "Cheaper in filtered sets: World Championship Decks 1997 (2): € 0,45 Collectors' Edition: € 1,20");
   assert.equal(w.CMC.filteredSetsText(p).split("\n").length, 3, "one line per set");
 });
 
@@ -151,9 +152,20 @@ test("cache: an entry with a cheaper-filtered count but no set names is fetched 
   const { w, fetch } = boltPage({ browser });
   const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
   assert.equal(searchCalls(fetch).length, 1, "refetched");
-  assert.deepEqual(plain(p.filteredSets), [{ set: "World Championship Decks 1997", trend: 0.4 }]);
+  assert.deepEqual(plain(p.filteredSets), [{ set: "World Championship Decks 1997", trend: 0.4, count: 1 }]);
   await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
   assert.equal(searchCalls(fetch).length, 1, "the new entry comes from the cache");
+});
+
+test("cache: an entry with set names but no per-set counts is fetched again once", async () => {
+  const browser = fakeBrowser({
+    "cmc:pid:1": { t: Date.now(), v: { oracleId: "bolt", name: "Lightning Bolt" } },
+    "cmc:oracle:bolt": { t: Date.now(), v: { sig: "memorabilia|", v: { trend: 0.8, foilOnly: false, set: "Secret Lair Drop", setCode: "SLD", printings: 4, skipped: 1, filteredSets: [{ set: "World Championship Decks 1997", trend: 0.4 }] } } },
+  });
+  const { w, fetch } = boltPage({ browser });
+  const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
+  assert.equal(searchCalls(fetch).length, 1, "refetched");
+  assert.equal(p.filteredSets[0].count, 1);
 });
 
 test("cache: an entry without anything cheaper filtered is not fetched again", async () => {
