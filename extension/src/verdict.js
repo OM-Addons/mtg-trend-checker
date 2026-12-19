@@ -4,7 +4,7 @@
  * the verdict texts and the overview box (bottom-right). */
 (function (root) {
   "use strict";
-  const { lookup, clearCache, trendSetText, fmtEuro: fmt, priceNote, offButton, settingsButton, trendSourceSwitch, minimizeButton, addMiniBar } = root.CMC;
+  const { lookup, clearCache, trendSetText, filteredSetsText, fmtEuro: fmt, priceNote, offButton, settingsButton, trendSourceSwitch, minimizeButton, addMiniBar } = root.CMC;
   const MARK = "data-cmc";
 
   /**
@@ -121,6 +121,9 @@
       // "(Trend from: M10)", only the set is the link (owner's wording).
       if (priceCell) note.append("(Trend from: ", link, ")");
       else note.append(link);
+      // "N cheaper filtered": hovering says which sets (owner's wish).
+      const hover = filteredSetsText(p);
+      if (hover) note.title = hover;
     }
     cell.appendChild(note);
     if (p && p.filteredSet) cell.appendChild(filteredSetNote(p.filteredSet));

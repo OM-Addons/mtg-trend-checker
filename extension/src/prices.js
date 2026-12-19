@@ -169,7 +169,11 @@
     const key = `cmc:oracle:${oracleId}`;
     const sig = exclusionKey(exclude);
     const cached = await cacheGet(key);
-    if (cached && cached.sig === sig) return cached.v;
+    // Entries from before the hover over "N cheaper filtered" have a count but no `filteredSets`
+    // (or sets without a `count`): those are fetched again (once), so the hover can say which sets.
+    const v0 = cached && cached.v;
+    const oldHover = v0 && v0.skipped && !(Array.isArray(v0.filteredSets) && v0.filteredSets.every((/** @type {any} */ f) => f.count));
+    if (cached && cached.sig === sig && !oldHover) return cached.v;
 
     const prints = await fetchEnglishPrints(oracleId);
 
@@ -180,7 +184,7 @@
     let best = null;     // cheapest printing that isn't skipped
     /** @type {Omit<TrendInfo, "printings" | "url"> | null} */
     let bestAll = null;  // cheapest of all, for when every printing is skipped
-    /** @type {number[]} */
+    /** @type {FilteredSet[]} */
     const skippedTrends = [];
     for (const p of prints) {
       const prices = p.prices || {};
@@ -191,7 +195,7 @@
       if (value == null) continue;
       const info = { trend: value, foilOnly: !Number.isFinite(eur), set: p.set_name, setCode: (p.set || "").toUpperCase() };
       if (!bestAll || value < bestAll.trend) bestAll = info;
-      if (isExcluded(p)) skippedTrends.push(value);
+      if (isExcluded(p)) skippedTrends.push({ set: p.set_name, trend: value, count: 1 });
       else if (!best || value < best.trend) best = info;
     }
     /** @type {Omit<TrendInfo, "url"> | null} */
@@ -199,13 +203,30 @@
     if (best) {
       // Only skipped printings that were cheaper count: those are the ones that changed the trend.
       const bestTrend = best.trend;
-      v = Object.assign(best, { printings: prints.length, skipped: skippedTrends.filter((t) => t < bestTrend).length });
+      const cheaper = skippedTrends.filter((t) => t.trend < bestTrend);
+      v = Object.assign(best, { printings: prints.length, skipped: cheaper.length, filteredSets: cheapestPerSet(cheaper) });
     } else if (bestAll) {
       // Every priced printing is in a skipped set: use the cheapest anyway, and say so in the note.
       v = Object.assign(bestAll, { printings: prints.length, skipped: 0, excludedFallback: true });
     }
     await cacheSet(key, { sig, v });
     return v;
+  }
+
+  /**
+   * Each set once, with its cheapest trend and how many of its printings were cheaper, cheapest
+   * first (for the hover over "N cheaper filtered"; the counts add up to N).
+   * @param {FilteredSet[]} list @returns {FilteredSet[]}
+   */
+  function cheapestPerSet(list) {
+    /** @type {Map<string, FilteredSet>} */
+    const bySet = new Map();
+    for (const f of list) {
+      const seen = bySet.get(f.set);
+      if (!seen) bySet.set(f.set, { ...f, count: 1 });
+      else bySet.set(f.set, { set: f.set, trend: Math.min(seen.trend, f.trend), count: seen.count + 1 });
+    }
+    return [...bySet.values()].sort((a, b) => a.trend - b.trend);
   }
 
   /**
@@ -298,6 +319,17 @@
     else if (n > 1) t += `, lowest of ${n} sets`;
     if (p.noPrintingChosen) t += ", no printing chosen: lowest EN";
     return t;
+  }
+
+  /**
+   * Hover text for "N cheaper filtered": which skipped sets were cheaper, with their trend,
+   * e.g. "Cheaper in filtered sets:\nWorld Championship Decks 1997: € 0,45". "" when there are none.
+   * @param {Pick<TrendInfo, "skipped" | "excludedFallback" | "filteredSets">} p
+   */
+  function filteredSetsText(p) {
+    if (p.excludedFallback || !p.skipped || !p.filteredSets || !p.filteredSets.length) return "";
+    const fmt = root.CMC.fmtEuro; // settings.js, loaded after this file
+    return ["Cheaper in filtered sets:", ...p.filteredSets.map((f) => `${f.set}${f.count > 1 ? ` (${f.count})` : ""}: ${fmt(f.trend)}`)].join("\n");
   }
 
   // --- cleanup ---------------------------------------------------------------
@@ -411,5 +443,5 @@
     return Object.assign({}, found, { source, url: cardmarketSearchUrl(found.name || fallbackName) });
   }
 
-  root.CMC = Object.assign(root.CMC || {}, { lookup, clearCache, cleanupCache, trendSetText, setKey });
+  root.CMC = Object.assign(root.CMC || {}, { lookup, clearCache, cleanupCache, trendSetText, filteredSetsText, setKey });
 })(typeof globalThis !== "undefined" ? globalThis : window);

@@ -298,3 +298,12 @@ test("want edit page: fields not found -> the box says so, no lookups", async ()
   assert.ok(text(w.document.querySelector(".cmc-overview")).includes("wasn't found"));
   assert.equal(fetch.calls.length, 0);
 });
+
+test("want edit page, cheapest EN: hovering '(Trend from: …, N cheaper filtered)' names the filtered sets", async () => {
+  const memo = { set_name: "World Championship Decks 1997", set: "wc97", set_type: "memorabilia", prices: { eur: "1.5" } };
+  const { w } = editPage({ fetch: scryfall({}, [memo, print(4, "Cheap Set")]) });
+  await w.CMC.runWantEdit();
+  const from = w.document.querySelector(".cmc-from");
+  assert.equal(text(from), "(Trend from: Cheap Set, 1 cheaper filtered)");
+  assert.equal(from.title.replace(/\s/g, " "), "Cheaper in filtered sets: World Championship Decks 1997: € 1,50");
+});

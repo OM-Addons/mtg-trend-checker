@@ -4,7 +4,7 @@
  * the printing on offer: settings.trendSource). */
 (function (root) {
   "use strict";
-  const { parseEuro, allEuros, cleanName, isFoil, lookup, clearCache, trendSetText, priceNote, exclusionOf, getSettings, saveSettings, requiredDiscount, ignoredBelow, offButton, renderOffBox, settingsButton, toggleRow, trendSourceSwitch, trackMinimized, minimizeButton, addMiniBar, migrate } = root.CMC;
+  const { parseEuro, allEuros, cleanName, isFoil, lookup, clearCache, trendSetText, filteredSetsText, priceNote, exclusionOf, getSettings, saveSettings, requiredDiscount, ignoredBelow, offButton, renderOffBox, settingsButton, toggleRow, trendSourceSwitch, trackMinimized, minimizeButton, addMiniBar, migrate } = root.CMC;
 
   const MARK = "data-cmc";
   /** @param {number | null | undefined} n */
@@ -156,7 +156,8 @@
     if (offer.link) {
       const which = p.source === "printing" ? "trend of this printing" : "cheapest EN trend";
       offer.link.title = `Price read: ${fmt(offer.price)} · ${which}: ${fmt(p.trend)} (${trendSetText(p)})` +
-        (p.filteredSet ? ` · ⚠️ ${p.filteredSet} (filtered set)` : "");
+        (p.filteredSet ? ` · ⚠️ ${p.filteredSet} (filtered set)` : "") +
+        (filteredSetsText(p) ? `\n${filteredSetsText(p)}` : "");
     }
     if (!j) return;
     const target = offer.nameCell || offer.el;
@@ -180,6 +181,9 @@
     // "(Trend from: M10)", only the set is the link (owner's wording).
     if (atPrice) note.append("(Trend from: ", a, ")");
     else note.append(a);
+    // "N cheaper filtered": hovering says which sets (owner's wish).
+    const hover = filteredSetsText(p);
+    if (hover) note.title = hover;
     target.appendChild(note);
     // The offer itself is a printing from a skipped set (e.g. a gold-bordered World Championship
     // card): often far below the normal trend, so warn, on its own line (same as cart and wizard).
