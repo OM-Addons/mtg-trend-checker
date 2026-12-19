@@ -370,7 +370,8 @@
   /**
    * Link for the set name next to the trend: a normal Cardmarket search for the card.
    * Not Scryfall's purchase link (Products?idProduct=…&referrer=scryfall): one click on
-   * that got the owner's IP rate-limited by Cardmarket's Cloudflare (error 1015).
+   * that got the owner's IP rate-limited by Cardmarket's Cloudflare (error 1015). Tried again
+   * in Dec 2026 without the referrer (plain Products?idProduct=…): blocked again, reverted.
    * Uses the site language of the current page (/en/, /de/, …) and only the front face
    * of double-faced cards ("A // B"), which finds the card under either naming.
    * @param {string} name Scryfall card name
