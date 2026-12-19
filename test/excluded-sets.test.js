@@ -76,6 +76,38 @@ test("lookup: skipped printings don't count for the cheapest, only cheaper filte
   assert.equal(w.CMC.trendSetText(p), "Magic 2010, 2 cheaper filtered");
 });
 
+test("lookup: the cheaper filtered sets are kept for the hover, each set once at its cheapest, cheapest first", async () => {
+  const fetch = fakeScryfall({
+    byProductId: { 1: "bolt" },
+    prints: {
+      bolt: [
+        typed(1.2, "Collectors' Edition", "ced", "memorabilia"),
+        typed(0.9, "World Championship Decks 1997", "wc97", "memorabilia"),
+        typed(0.45, "World Championship Decks 1997", "wc97", "memorabilia"),
+        typed(2, "Magic 2010", "m10", "core"),
+        typed(3, "International Collectors' Edition", "cei", "memorabilia"), // pricier: not listed
+      ],
+    },
+  });
+  const w = loadPage("<body></body>", OFFER_SCRIPTS, fetch);
+  const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
+  assert.equal(p.skipped, 3, "the count stays per printing");
+  assert.deepEqual(plain(p.filteredSets), [
+    { set: "World Championship Decks 1997", trend: 0.45 },
+    { set: "Collectors' Edition", trend: 1.2 },
+  ]);
+  assert.equal(w.CMC.filteredSetsText(p).replace(/\s/g, " "),
+    "Cheaper in filtered sets: World Championship Decks 1997: € 0,45 Collectors' Edition: € 1,20");
+  assert.equal(w.CMC.filteredSetsText(p).split("\n").length, 3, "one line per set");
+});
+
+test("filteredSetsText: nothing when nothing cheaper was filtered or every printing is skipped", () => {
+  const { w } = boltPage();
+  assert.equal(w.CMC.filteredSetsText({ skipped: 0, filteredSets: [] }), "");
+  assert.equal(w.CMC.filteredSetsText({ skipped: 0, excludedFallback: true }), "");
+  assert.equal(w.CMC.filteredSetsText({ skipped: 2 }), "", "old entry without the sets: no hover");
+});
+
 test("lookup: without anything skipped the result is as before (no skipped note)", async () => {
   const { w } = boltPage();
   const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex([]) });
@@ -110,6 +142,30 @@ test("cache: same skipped sets (in any order) come from the cache, other ones fe
   assert.equal(browser.storage.local.data["cmc:oracle:bolt"].v.sig, "memorabilia|", "the entry remembers what was skipped");
 });
 
+test("cache: an entry with a cheaper-filtered count but no set names is fetched again once", async () => {
+  const sig = "memorabilia|";
+  const browser = fakeBrowser({
+    "cmc:pid:1": { t: Date.now(), v: { oracleId: "bolt", name: "Lightning Bolt" } },
+    "cmc:oracle:bolt": { t: Date.now(), v: { sig, v: { trend: 0.8, foilOnly: false, set: "Secret Lair Drop", setCode: "SLD", printings: 4, skipped: 1 } } },
+  });
+  const { w, fetch } = boltPage({ browser });
+  const p = await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
+  assert.equal(searchCalls(fetch).length, 1, "refetched");
+  assert.deepEqual(plain(p.filteredSets), [{ set: "World Championship Decks 1997", trend: 0.4 }]);
+  await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex(["memorabilia"]) });
+  assert.equal(searchCalls(fetch).length, 1, "the new entry comes from the cache");
+});
+
+test("cache: an entry without anything cheaper filtered is not fetched again", async () => {
+  const browser = fakeBrowser({
+    "cmc:pid:1": { t: Date.now(), v: { oracleId: "bolt", name: "Lightning Bolt" } },
+    "cmc:oracle:bolt": { t: Date.now(), v: { sig: "|", v: { trend: 0.4, foilOnly: false, set: "World Championship Decks 1997", setCode: "WC97", printings: 4, skipped: 0 } } },
+  });
+  const { w, fetch } = boltPage({ browser });
+  await w.CMC.lookup("1", "Lightning Bolt", { exclude: ex([]) });
+  assert.equal(searchCalls(fetch).length, 0);
+});
+
 test("cache: an entry from before this feature (no record of skipped sets) is fetched again", async () => {
   const browser = fakeBrowser({
     "cmc:pid:1": { t: Date.now(), v: { oracleId: "bolt", name: "Lightning Bolt" } },
@@ -140,6 +196,9 @@ test("cart: the note says how many cheaper printings were skipped", async () => 
   const notes = nameNotes(w);
   assert.equal(notes[0], "(Trend from: M10, 1 cheaper filtered)");
   assert.equal(notes[1], "(Trend from: Masters 25)", "nothing skipped: plain note");
+  const hovers = [...w.document.querySelectorAll(".cmc-name-note")].map((n) => n.title.replace(/\s/g, " "));
+  assert.equal(hovers[0], "Cheaper in filtered sets: Promo: € 0,50", "hover names the filtered set");
+  assert.equal(hovers[1], "", "nothing filtered: no hover");
   assert.equal(priceNotes(w)[0], "▼ 1,00 € / Trend 1,80 €");
 });
 
@@ -157,7 +216,9 @@ test("seller page: default settings skip Memorabilia, in the note and the name t
   assert.match(notes, /\(Trend from: Collectors' Edition, excluded set\)/);
   assert.match(priceNotes(w).join(" | "), /0,60 € ▼ \(15%\) 🔥 \/ 4,00 € Trend/);
   const mid = [...w.document.querySelectorAll("a")].find((a) => a.textContent.trim() === "Mid Deal");
-  assert.match(mid.title, /cheapest EN trend: €\s4,00 \(M10, 1 cheaper filtered\)/);
+  assert.match(mid.title, /cheapest EN trend: €\s4,00 \(M10, 1 cheaper filtered\)\nCheaper in filtered sets:\nWorld Championship Decks 1997: €\s1,00$/);
+  const note = [...w.document.querySelectorAll(".cmc-name-note")].find((n) => text(n).includes("M10, 1 cheaper filtered"));
+  assert.match(note.title, /^Cheaper in filtered sets:\nWorld Championship Decks 1997: €\s1,00$/);
 });
 
 test("seller page: skipping sets keeps 'no API calls under €1 and for other languages'", async () => {
@@ -243,7 +304,7 @@ test("seller page: an offer from a filtered set gets a warning line, a tooltip a
   const warnings = [...w.document.querySelectorAll(".cmc-filtered-note")].map(text);
   assert.deepEqual(warnings, ["⚠️ World Championship Decks 1997 (filtered set)"]);
   const high = [...w.document.querySelectorAll("a")].find((a) => a.textContent.trim() === "High Deal");
-  assert.match(high.title, /· ⚠️ World Championship Decks 1997 \(filtered set\)$/);
+  assert.match(high.title, /· ⚠️ World Championship Decks 1997 \(filtered set\)\nCheaper in filtered sets:\nWorld Championship Decks 1997: €\s0,50$/);
   assert.ok(high.closest(".article-row").classList.contains("cmc-deal-row"), "warn only: 9,00 vs 12,00 is still a deal");
   const box = text(w.document.querySelector(".cmc-overview"));
   assert.match(box, /⚠️ 1 from filtered sets/);

@@ -87,6 +87,8 @@ interface TrendInfo {
   source?: TrendSource;
   /** Cheapest EN: printings in skipped sets that were cheaper than `trend` (0 or missing: none). */
   skipped?: number;
+  /** Cheapest EN: the skipped sets behind `skipped`, each once with its cheapest trend, cheapest first (hover). */
+  filteredSets?: FilteredSet[];
   /** Cheapest EN: the card's own printing is in a skipped set; its set name (for the ⚠️ warning). */
   filteredSet?: string;
   /** Cheapest EN: every priced printing was in a skipped set, so the cheapest of them is used anyway. */
@@ -97,6 +99,12 @@ interface TrendInfo {
   missingSets?: MissingSet[];
   /** "This printing" on a want with Expansion "Any": this is the cheapest English printing instead (said in the note). */
   noPrintingChosen?: boolean;
+}
+
+/** A skipped set with a printing cheaper than the trend used. */
+interface FilteredSet {
+  set: string;
+  trend: number;
 }
 
 /** A chosen expansion of a want that couldn't be priced: no such printing, or no trend for the finish. */
@@ -238,6 +246,7 @@ interface CMCNamespace {
   clearCache(): Promise<void>;
   cleanupCache(now?: number): Promise<number>;
   trendSetText(p: Pick<TrendInfo, "set" | "foilOnly" | "skipped" | "excludedFallback" | "chosenSets" | "missingSets" | "noPrintingChosen">): string;
+  filteredSetsText(p: Pick<TrendInfo, "skipped" | "excludedFallback" | "filteredSets">): string;
   setKey(name: string): string;
   // settings.js
   DEFAULTS: Settings;

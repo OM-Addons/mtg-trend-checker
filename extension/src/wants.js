@@ -238,7 +238,11 @@
           if (p) warnIfOver(w, p.trend);
           // "1 of 3 not found": hovering says which (owner's wish).
           const note = w.nameCell.querySelector(".cmc-name-note");
-          if (p && p.missingSets && p.missingSets.length && note) /** @type {HTMLElement} */ (note).title = missingText(p.missingSets, w.foil);
+          // Keeps the "N cheaper filtered" hover annotateArticle may have set.
+          if (p && p.missingSets && p.missingSets.length && note) {
+            const n = /** @type {HTMLElement} */ (note);
+            n.title = [missingText(p.missingSets, w.foil), n.title].filter(Boolean).join("\n");
+          }
         }
       }
       renderOverview({

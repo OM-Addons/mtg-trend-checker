@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **See which sets were filtered:** hover over "(Trend from: M10, 2 cheaper filtered)" to see which skipped sets were cheaper, with their trend, e.g. "World Championship Decks 1997: € 0,45". Prices you looked up in the last day are fetched again once for this.
 
 ## 2.4.0 - 2026-11-29
 - **Recommended buy price when editing a want:** under the Buy Price field you now see the trend, how far your Buy Price is from it, and a recommended buy price: the trend minus 25% (change the percentage in the overview box or the settings). Click **Use** to put it in Buy Price, then Save. With "This printing" and several expansions chosen it takes the lowest of those printings; with Expansion "Any" it uses the cheapest English printing and says so. It updates as you change Expansion, Foil? or Buy Price.

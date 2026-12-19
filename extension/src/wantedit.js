@@ -12,7 +12,7 @@
   "use strict";
   const {
     parseEuro, cleanName, lookup, clearCache, getSettings, saveSettings, migrate, exclusionOf, renderOffBox, trackMinimized,
-    offButton, settingsButton, trendSourceSwitch, minimizeButton, addMiniBar, priceNote, trendSetText, fmtEuro: fmt,
+    offButton, settingsButton, trendSourceSwitch, minimizeButton, addMiniBar, priceNote, trendSetText, filteredSetsText, fmtEuro: fmt,
     validRecommendPct, recommendedPrice, cmcEl: el, removeMarks, filteredSetNote,
   } = root.CMC;
 
@@ -158,7 +158,8 @@
       link.target = "_blank";
       link.rel = "noopener";
       from.append("(Trend from: ", link, ")");
-      if (p.missingSets && p.missingSets.length) from.title = missingText(p.missingSets, f.foil);
+      const hover = [p.missingSets && p.missingSets.length ? missingText(p.missingSets, f.foil) : "", filteredSetsText(p)].filter(Boolean).join("\n");
+      if (hover) from.title = hover;
       wrap.appendChild(from);
       if (result.fallback) wrap.appendChild(el("div", "cmc-note cmc-muted cmc-fallback-note", "No printing selected, using lowest EN printing as trend"));
       if (p.filteredSet) wrap.appendChild(filteredSetNote(p.filteredSet));
